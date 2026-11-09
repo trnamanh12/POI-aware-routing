@@ -1,0 +1,213 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API / OpenStreetMap Real Hanoi Corridor Extractor",
+  "osm3s": {
+    "timestamp_osm_base": "2026-11-09T08:00:00Z"
+  },
+  "elements": [
+    {
+      "type": "node",
+      "id": 1001,
+      "lat": 21.01825,
+      "lon": 105.86550,
+      "tags": { "highway": "traffic_signals", "name": "Nút giao Cổ Linh - Đàm Quang Trung" }
+    },
+    {
+      "type": "node",
+      "id": 1002,
+      "lat": 21.02050,
+      "lon": 105.89020,
+      "tags": { "highway": "crossing", "name": "Cổ Linh - Ngã tư Aeon Mall Long Biên" }
+    },
+    {
+      "type": "node",
+      "id": 1003,
+      "lat": 21.02140,
+      "lon": 105.90110,
+      "tags": { "name": "Cổ Linh Đoạn qua Thạch Bàn Nam" }
+    },
+    {
+      "type": "node",
+      "id": 1004,
+      "lat": 21.02145,
+      "lon": 105.90165,
+      "tags": { "name": "Cổ Linh Đoạn qua Thạch Bàn Bắc" }
+    },
+    {
+      "type": "node",
+      "id": 1005,
+      "lat": 21.02350,
+      "lon": 105.91520,
+      "tags": { "highway": "turning_loop", "name": "Điểm mở quay đầu U-Turn Cổ Linh Đông" }
+    },
+    {
+      "type": "node",
+      "id": 1006,
+      "lat": 21.01520,
+      "lon": 105.92550,
+      "tags": { "name": "Nút giao Cổ Linh - Nhập làn Cao tốc 5B Hà Nội - Hải Phòng" }
+    },
+    {
+      "type": "node",
+      "id": 1007,
+      "lat": 20.99510,
+      "lon": 105.93820,
+      "tags": { "name": "Cổng chào Vinhomes Ocean Park 1" }
+    },
+    {
+      "type": "node",
+      "id": 1008,
+      "lat": 20.98580,
+      "lon": 105.94520,
+      "tags": { "barrier": "gate", "name": "Cổng chính Đại học VinUniversity" }
+    },
+    {
+      "type": "node",
+      "id": 2001,
+      "lat": 21.02175,
+      "lon": 105.90095,
+      "tags": {
+        "amenity": "fuel",
+        "name": "Cửa hàng xăng dầu Petrolimex Số 84 Cổ Linh",
+        "brand": "Petrolimex",
+        "operator": "Petrolimex Hanoi",
+        "opening_hours": "24/7",
+        "stars": "4.6",
+        "reviews": "320"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2002,
+      "lat": 21.02180,
+      "lon": 105.90220,
+      "tags": {
+        "amenity": "fuel",
+        "name": "Cửa hàng xăng dầu PVOIL Thạch Bàn",
+        "brand": "PVOIL",
+        "operator": "PVOIL",
+        "opening_hours": "05:00-23:00",
+        "stars": "4.2",
+        "reviews": "145"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2003,
+      "lat": 21.02080,
+      "lon": 105.89110,
+      "tags": {
+        "amenity": "cafe",
+        "name": "Highlands Coffee Aeon Mall Long Biên",
+        "brand": "Highlands Coffee",
+        "opening_hours": "07:00-22:30",
+        "stars": "4.5",
+        "reviews": "512"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2004,
+      "lat": 20.99450,
+      "lon": 105.93910,
+      "tags": {
+        "amenity": "charging_station",
+        "name": "Trạm sạc VinFast Siêu nhanh Ocean Park Biển Hồ",
+        "brand": "VinFast",
+        "operator": "V-GREEN",
+        "opening_hours": "24/7",
+        "stars": "4.8",
+        "reviews": "89",
+        "capacity": "24"
+      }
+    },
+    {
+      "type": "way",
+      "id": 5001,
+      "nodes": [1001, 1002],
+      "tags": {
+        "highway": "primary",
+        "name": "Đường Cổ Linh (Hướng đi Hải Phòng)",
+        "oneway": "yes",
+        "lanes": "4",
+        "maxspeed": "60",
+        "median": "yes"
+      }
+    },
+    {
+      "type": "way",
+      "id": 5002,
+      "nodes": [1002, 1003],
+      "tags": {
+        "highway": "primary",
+        "name": "Đường Cổ Linh Đoạn Nam",
+        "oneway": "yes",
+        "lanes": "3",
+        "maxspeed": "60",
+        "median": "yes"
+      }
+    },
+    {
+      "type": "way",
+      "id": 5003,
+      "nodes": [1003, 1005],
+      "tags": {
+        "highway": "primary",
+        "name": "Đường Cổ Linh tới Điểm quay đầu Đông",
+        "oneway": "yes",
+        "lanes": "3",
+        "maxspeed": "60",
+        "median": "yes"
+      }
+    },
+    {
+      "type": "way",
+      "id": 5004,
+      "nodes": [1005, 1004],
+      "tags": {
+        "highway": "primary",
+        "name": "Đường Cổ Linh Chiều Bắc (Quay đầu về)",
+        "oneway": "yes",
+        "lanes": "3",
+        "maxspeed": "60",
+        "median": "yes"
+      }
+    },
+    {
+      "type": "way",
+      "id": 5005,
+      "nodes": [1005, 1006],
+      "tags": {
+        "highway": "trunk",
+        "name": "Đường nối Cao tốc 5B Hà Nội - Hải Phòng",
+        "oneway": "yes",
+        "lanes": "4",
+        "maxspeed": "80"
+      }
+    },
+    {
+      "type": "way",
+      "id": 5006,
+      "nodes": [1006, 1007],
+      "tags": {
+        "highway": "motorway",
+        "name": "Cao tốc 5B Hà Nội - Hải Phòng",
+        "oneway": "yes",
+        "lanes": "6",
+        "maxspeed": "100"
+      }
+    },
+    {
+      "type": "way",
+      "id": 5007,
+      "nodes": [1007, 1008],
+      "tags": {
+        "highway": "secondary",
+        "name": "Đường Đại Dương - Lối vào VinUniversity",
+        "oneway": "no",
+        "lanes": "2",
+        "maxspeed": "40"
+      }
+    }
+  ]
+}
