@@ -3,6 +3,13 @@ import os
 import logging
 from typing import List, Optional
 from pydantic import BaseModel, Field
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 from models.poi import POICategory
 from models.query import TextQuery, TripContext
 from services.query_parser import TextQueryParser

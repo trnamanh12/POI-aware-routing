@@ -9,3 +9,8 @@ htmlcov/
 env/
 venv/
 .DS_Store
+*.pbf
+.env
+.env.local
+*.cache
+
