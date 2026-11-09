@@ -1,6 +1,6 @@
 from __future__ import annotations
 import time
-from typing import List, Optional, Tuple, Dict
+from typing import List, Optional, Tuple, Dict, Any
 from models.telemetry import VehicleTelemetry, Coordinate
 from models.destination import Destination
 from models.poi import POI
@@ -14,6 +14,7 @@ from models.route import (
     RouteTarget
 )
 from services.query_parser import TextQueryParser
+from services.gemini_parser import GeminiQueryParser
 from services.spatial_corridor import SpatialCorridorFilter, compute_lookahead_distance
 from services.routing_engine import EdgeExpandedRouter
 from services.ranking import MultiCriteriaRanker, CandidateEvaluation
@@ -30,11 +31,13 @@ class RecommendationService:
         router: EdgeExpandedRouter,
         poi_database: List[POI],
         h3_resolution: int = 8,
-        k_rings: int = 1
+        k_rings: int = 1,
+        query_parser: Optional[Any] = None
     ):
         self.router = router
         self.poi_database = poi_database
         self.corridor_filter = SpatialCorridorFilter(h3_resolution=h3_resolution, k_rings=k_rings)
+        self.query_parser = query_parser or GeminiQueryParser()
 
     def recommend(
         self,
@@ -47,8 +50,8 @@ class RecommendationService:
         telemetry = request.vehicle_telemetry
         dest = request.destination
 
-        # 1. Parse and enrich text query
-        parsed_query = TextQueryParser.parse(request.query)
+        # 1. Parse and enrich text query (AI or deterministic fallback)
+        parsed_query = self.query_parser.parse(request.query)
 
         # 2. Compute baseline route C_t -> D
         dest_node = dest.access_node_id or self.router.find_nearest_node(dest.access_coordinate)

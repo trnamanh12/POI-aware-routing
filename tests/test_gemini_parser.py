@@ -1,0 +1,53 @@
+from unittest.mock import MagicMock, patch
+import pytest
+from models.poi import POICategory
+from models.query import TextQuery, TripContext
+from services.gemini_parser import GeminiQueryParser, GeminiIntentOutput
+
+
+def test_gemini_parser_fallback_without_api_key():
+    """
+    When GEMINI_API_KEY is not set, parser should cleanly fallback to TextQueryParser.
+    """
+    parser = GeminiQueryParser(api_key=None)
+    assert not parser.is_ai_enabled
+
+    query = TextQuery(text="Tìm trạm xăng Petrolimex gần nhất")
+    result = parser.parse(query)
+
+    assert result.category == POICategory.FUEL
+    assert "Petrolimex" in result.preferred_brands
+    assert result.trip_context == TripContext.COMMUTE_RUSH_HOUR or result.trip_context == TripContext.BALANCED
+
+
+def test_gemini_parser_with_mocked_gemini_response():
+    """
+    Verify that when Gemini API is active, structured JSON output is mapped to TextQuery correctly.
+    """
+    parser = GeminiQueryParser(api_key="mock-test-key")
+    assert parser.is_ai_enabled
+
+    mock_json_response = (
+        '{"category": "GAS_STATION", "preferred_brands": ["Petrolimex"], '
+        '"trip_context": "low_fuel", "max_acceptable_detour_min": 7.5, '
+        '"min_rating": 4.0, "urgency_reasoning": "Driver is nearly out of fuel"}'
+    )
+
+    mock_client = MagicMock()
+    mock_response = MagicMock()
+    mock_response.text = (
+        '{"category": "FUEL", "preferred_brands": ["Petrolimex"], '
+        '"trip_context": "low_fuel", "max_acceptable_detour_min": 7.5, '
+        '"min_rating": 4.0, "urgency_reasoning": "Driver is nearly out of fuel"}'
+    )
+    mock_client.models.generate_content.return_value = mock_response
+    parser._client = mock_client
+
+    raw_query = TextQuery(text="Xe gần cạn bình xăng rồi, tìm trạm Petrolimex gấp trong vòng 7 phút")
+    result = parser.parse(raw_query)
+
+    assert result.category == POICategory.FUEL
+    assert "Petrolimex" in result.preferred_brands
+    assert result.trip_context == TripContext.LOW_FUEL
+    assert result.max_acceptable_detour_sec == 450.0  # 7.5 min * 60
+    assert result.min_rating == 4.0
