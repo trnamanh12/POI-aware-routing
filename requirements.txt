@@ -1,0 +1,8 @@
+fastapi
+google-genai
+h3
+httpx
+networkx
+pydantic
+pytest
+python-dotenv
