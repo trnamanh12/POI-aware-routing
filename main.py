@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from models.query import RecommendPOIRequest, TextQuery
 from models.route import RecommendPOIResponse
-from models.telemetry import VehicleTelemetry
+from models.telemetry import VehicleTelemetry, Coordinate
 from models.session import TripState, TripSession
 from data.sample_hanoi_network import create_hanoi_network
 from services.recommendation_service import RecommendationService
@@ -188,6 +188,52 @@ def get_map_network(network_type: str = "sample"):
     }
 
 
+class PlanInitialRoutePayload(BaseModel):
+    start_coordinate: Coordinate
+    destination_coordinate: Coordinate
+    start_heading_deg: Optional[float] = None
+    network_type: str = "sample"
+
+
+@app.post("/api/v1/route/plan")
+def plan_initial_route(payload: PlanInitialRoutePayload):
+    """
+    Computes optimal turn-penalty-aware route directly between any arbitrary S -> D.
+    Returns high-density coordinates along physical drivable edges for real-time animation.
+    """
+    if payload.network_type == "osm":
+        active_router, _, _ = get_osm_resources()
+    else:
+        active_router = router
+
+    try:
+        edge_ids, duration_sec, distance_m, coords = active_router.plan_route_coords(
+            start_coord=payload.start_coordinate,
+            dest_coord=payload.destination_coordinate,
+            start_heading=payload.start_heading_deg
+        )
+        return {
+            "status": "SUCCESS",
+            "edge_ids": edge_ids,
+            "duration_sec": duration_sec,
+            "distance_meters": distance_m,
+            "coordinates": [{"latitude": c.latitude, "longitude": c.longitude} for c in coords]
+        }
+    except Exception as e:
+        logger.error(f"Routing failed from S to D: {e}")
+        # Fallback straight interpolation
+        return {
+            "status": "FALLBACK",
+            "edge_ids": [],
+            "duration_sec": payload.start_coordinate.haversine_distance_m(payload.destination_coordinate) / 15.0,
+            "distance_meters": payload.start_coordinate.haversine_distance_m(payload.destination_coordinate),
+            "coordinates": [
+                {"latitude": payload.start_coordinate.latitude, "longitude": payload.start_coordinate.longitude},
+                {"latitude": payload.destination_coordinate.latitude, "longitude": payload.destination_coordinate.longitude}
+            ]
+        }
+
+
 @app.post("/api/v1/recommend", response_model=RecommendPOIResponse)
 def recommend_poi(request: RecommendPOIRequest):
     """
@@ -213,8 +259,6 @@ def recommend_poi(request: RecommendPOIRequest):
             waypoint=active_poi,
             diversion_coord=request.vehicle_telemetry.coordinate
         )
-
-    return response
 
     return response
 

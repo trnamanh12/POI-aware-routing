@@ -315,6 +315,41 @@ class EdgeExpandedRouter:
         except (nx.NetworkXNoPath, nx.NodeNotFound):
             return None, None, float("inf"), float("inf")
 
+    def plan_route_coords(
+        self,
+        start_coord: Coordinate,
+        dest_coord: Coordinate,
+        start_heading: Optional[float] = None
+    ) -> Tuple[List[str], float, float, List[Coordinate]]:
+        """
+        Plans a route between any two arbitrary coordinates (S -> D).
+        Snaps start_coord to nearest drivable edge (respecting heading if provided)
+        and dest_coord to nearest target node.
+        Returns: (edge_ids, duration_sec, distance_meters, high_density_coords)
+        """
+        start_edge_id = self.find_nearest_edge(start_coord, start_heading)
+        dest_node_id = self.find_nearest_node(dest_coord)
+
+        edge_ids, duration_sec, distance_m = self.shortest_path_expanded(start_edge_id, dest_node_id)
+
+        # Build high-density polyline coordinates
+        coords: List[Coordinate] = []
+        for e_id in edge_ids:
+            edge = self.edges.get(e_id)
+            if edge:
+                if edge.polyline_coords:
+                    coords.extend(edge.polyline_coords)
+                else:
+                    u = self.nodes[edge.from_node].coordinate
+                    v = self.nodes[edge.to_node].coordinate
+                    coords.append(u)
+                    coords.append(v)
+
+        if not coords:
+            coords = [start_coord, dest_coord]
+
+        return edge_ids, round(duration_sec, 1), round(distance_m, 1), coords
+
     def _encode_edge_polyline(self, edge_ids: List[str]) -> str:
         """Returns coordinate string sequence representation of edge polyline."""
         coords = []
