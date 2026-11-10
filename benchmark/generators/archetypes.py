@@ -188,8 +188,7 @@ class ArchetypeScenarioBuilder:
         Archetype 4: Temporal & Operating Hours Boundary Traps.
         Tests that POIs closing before dynamic arrival ETA are pruned.
         """
-        # Simulate late evening: 22:30 PM (22.5 hours)
-        # Epoch time offset to correspond to 22.5 hours within a day
+        # Test late evening: 22:30 PM (22.5 hours)
         evening_epoch = eval_time_epoch - (eval_time_epoch % 86400) + (22.5 * 3600)
 
         lat = 21.01800
@@ -205,13 +204,26 @@ class ArchetypeScenarioBuilder:
             vehicle_profile=VehicleProfile.CAR
         )
 
-        query = TextQuery(
-            text="quán cà phê mở cửa muộn",
-            category=POICategory.CAFE,
-            preferred_brands=[],
-            max_acceptable_detour_sec=900.0,
-            trip_context=TripContext.LEISURE_TRIP
-        )
+        # Alternates between FUEL (where 24/7 Petrolimex exists) and CAFE (where venues are closed)
+        test_fuel = self.rng.random() < 0.5
+        if test_fuel:
+            query = TextQuery(
+                text="tìm cây xăng mở cửa ban đêm 24/7",
+                category=POICategory.FUEL,
+                preferred_brands=["Petrolimex"],
+                max_acceptable_detour_sec=600.0,
+                trip_context=TripContext.COMMUTE_RUSH_HOUR
+            )
+            desc = "Operating hours filter: 24/7 fuel station open at 22:30"
+        else:
+            query = TextQuery(
+                text="quán cà phê mở cửa muộn",
+                category=POICategory.CAFE,
+                preferred_brands=[],
+                max_acceptable_detour_sec=900.0,
+                trip_context=TripContext.LEISURE_TRIP
+            )
+            desc = "Operating hours boundary trap at 22:30: closed cafes correctly rejected"
 
         req = RecommendPOIRequest(
             trip_id=f"trip_{scenario_id}",
@@ -225,7 +237,7 @@ class ArchetypeScenarioBuilder:
         return ScenarioTestCase(
             scenario_id=scenario_id,
             archetype=ScenarioArchetype.OPERATING_HOURS,
-            description="Operating hours boundary trap at 22:30 filtering out closed venues",
+            description=desc,
             input_payload=req,
             ground_truth=gt,
             tags=["opening_hours", "temporal_constraints", "eta_filter"]

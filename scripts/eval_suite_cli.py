@@ -122,8 +122,13 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
         adapter = HTTPRecommendationAdapter(client=client)
     else:
         print("[Evaluator] Using In-Process RecommendationService...")
+        from services.query_parser import TextQueryParser
         generator = BenchmarkSuiteGenerator(seed=suite.metadata.seed)
-        service = RecommendationService(router=generator.router, poi_database=generator.pois)
+        service = RecommendationService(
+            router=generator.router,
+            poi_database=generator.pois,
+            query_parser=TextQueryParser
+        )
         adapter = InProcessRecommendationAdapter(service=service)
 
     evaluator = BatchEvaluator(adapter=adapter)

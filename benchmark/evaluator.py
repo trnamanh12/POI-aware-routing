@@ -94,11 +94,16 @@ class BatchEvaluator:
             )
 
         if response.status != "SUCCESS" or not response.selected_poi:
+            # If oracle also found no candidates, this is a verified correct rejection!
+            is_correct_rejection = (gt.optimal_poi_id is None and response.status in ("NO_CANDIDATES", "FAILED_NO_VALID_CANDIDATES", "NO_POI_FOUND"))
             return ScenarioEvaluationResult(
                 scenario_id=test_case.scenario_id,
                 archetype=test_case.archetype,
                 status=response.status,
-                latency_ms=round(latency_ms, 2)
+                latency_ms=round(latency_ms, 2),
+                is_hit_top1=is_correct_rejection,
+                is_hit_top3=is_correct_rejection,
+                destination_retained=True
             )
 
         selected = response.selected_poi
