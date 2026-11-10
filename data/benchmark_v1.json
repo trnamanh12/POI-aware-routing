@@ -1,0 +1,4518 @@
+{
+  "metadata": {
+    "suite_id": "SUITE_1794318603",
+    "version": "1.0.0",
+    "created_at": "2026-11-10T13:50:03.180092+00:00",
+    "seed": 42,
+    "scenario_count": 50,
+    "archetype_distribution": {
+      "KINEMATIC_HORIZON": 9,
+      "MEDIAN_DIVIDER": 9,
+      "DESTINATION_INTEGRITY": 8,
+      "OPERATING_HOURS": 8,
+      "MULTI_CRITERIA_TRADEOFF": 8,
+      "DENSE_CORRIDOR_STRESS": 8
+    }
+  },
+  "scenarios": [
+    {
+      "scenario_id": "SCN_KINE_0001",
+      "archetype": "KINEMATIC_HORIZON",
+      "description": "Kinematic horizon boundary at v=60km/h (d_min=88.9m)",
+      "input_payload": {
+        "trip_id": "trip_SCN_KINE_0001",
+        "vehicle_telemetry": {
+          "latitude": 21.01821761218714,
+          "longitude": 105.86470359731233,
+          "speed_mps": 16.67,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.1801298
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm cây xăng Petrolimex gấp",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 88.92,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "kinematic",
+        "lookahead",
+        "safety_invariant"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MEDI_0002",
+      "archetype": "MEDIAN_DIVIDER",
+      "description": "Median divider trap on Co Linh corridor requiring turn penalty costing",
+      "input_payload": {
+        "trip_id": "trip_SCN_MEDI_0002",
+        "vehicle_telemetry": {
+          "latitude": 21.0205,
+          "longitude": 105.89,
+          "speed_mps": 13.89,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.1862812
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm trạm xăng tiện đường nhất",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "median_divider",
+        "turn_penalty",
+        "u_turn"
+      ]
+    },
+    {
+      "scenario_id": "SCN_DEST_0003",
+      "archetype": "DESTINATION_INTEGRITY",
+      "description": "Terminal destination integrity verification under EV charging detour insertion",
+      "input_payload": {
+        "trip_id": "trip_SCN_DEST_0003",
+        "vehicle_telemetry": {
+          "latitude": 21.01526847591777,
+          "longitude": 105.83952796780326,
+          "speed_mps": 11.11,
+          "heading_deg": 80.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.1908376
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm trạm sạc VinFast trên đường tới trường",
+          "category": "ev_charging",
+          "preferred_brands": [
+            "VinFast"
+          ],
+          "max_acceptable_detour_sec": 900.0,
+          "trip_context": "balanced",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
+        "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 98.8,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_VINFAST_CHARGING_AEON",
+            "name": "VinFast Charging Aeon Mall Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0027",
+            "name": "VinFast Synthetic 027",
+            "detour_sec": 0.0,
+            "utility_score": 95.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0026",
+            "name": "EVN Synthetic 026",
+            "detour_sec": 0.0,
+            "utility_score": 74.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 46.91,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0010",
+            "POI_SYNTH_0017",
+            "POI_SYNTH_0023",
+            "POI_SYNTH_0029",
+            "POI_SYNTH_0037",
+            "POI_SYNTH_0041",
+            "POI_SYNTH_0042"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 900.0
+        },
+        "candidate_count_evaluated": 16
+      },
+      "tags": [
+        "destination_integrity",
+        "multi_leg",
+        "terminal_invariant"
+      ]
+    },
+    {
+      "scenario_id": "SCN_OPER_0004",
+      "archetype": "OPERATING_HOURS",
+      "description": "Operating hours boundary trap at 22:30 filtering out closed venues",
+      "input_payload": {
+        "trip_id": "trip_SCN_OPER_0004",
+        "vehicle_telemetry": {
+          "latitude": 21.018,
+          "longitude": 105.86,
+          "speed_mps": 13.89,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.1948643
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "quán cà phê mở cửa muộn",
+          "category": "cafe",
+          "preferred_brands": [],
+          "max_acceptable_detour_sec": 900.0,
+          "trip_context": "leisure_trip",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794349800.0,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_HIGHLANDS_COLINH",
+            "POI_SYNTH_0003",
+            "POI_SYNTH_0004",
+            "POI_SYNTH_0007",
+            "POI_SYNTH_0013",
+            "POI_SYNTH_0014",
+            "POI_SYNTH_0016",
+            "POI_SYNTH_0019",
+            "POI_SYNTH_0020",
+            "POI_SYNTH_0024",
+            "POI_SYNTH_0044"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 900.0
+        },
+        "candidate_count_evaluated": 11
+      },
+      "tags": [
+        "opening_hours",
+        "temporal_constraints",
+        "eta_filter"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MULT_0005",
+      "archetype": "MULTI_CRITERIA_TRADEOFF",
+      "description": "Multi-criteria trade-off under context=balanced",
+      "input_payload": {
+        "trip_id": "trip_SCN_MULT_0005",
+        "vehicle_telemetry": {
+          "latitude": 21.014344485008277,
+          "longitude": 105.82578263618488,
+          "speed_mps": 13.89,
+          "heading_deg": 80.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.196761
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "quán ăn nhà hàng ngon",
+          "category": "restaurant",
+          "preferred_brands": [
+            "Pho Thin",
+            "KFC"
+          ],
+          "max_acceptable_detour_sec": 1200.0,
+          "trip_context": "balanced",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0038",
+        "optimal_poi_name": "KFC Synthetic 038",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0038",
+            "name": "KFC Synthetic 038",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0032",
+            "name": "KFC Synthetic 032",
+            "detour_sec": 0.0,
+            "utility_score": 95.0
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0015",
+            "name": "Pho Thin Synthetic 015",
+            "detour_sec": 639.0,
+            "utility_score": 80.35
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0028",
+            "POI_SYNTH_0039",
+            "POI_SYNTH_0045"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 1200.0
+        },
+        "candidate_count_evaluated": 7
+      },
+      "tags": [
+        "ranking",
+        "utility_scoring",
+        "context_adaptation",
+        "balanced"
+      ]
+    },
+    {
+      "scenario_id": "SCN_DENS_0006",
+      "archetype": "DENSE_CORRIDOR_STRESS",
+      "description": "Dense corridor stress test for category cafe",
+      "input_payload": {
+        "trip_id": "trip_SCN_DENS_0006",
+        "vehicle_telemetry": {
+          "latitude": 21.01620319557465,
+          "longitude": 105.86053713778924,
+          "speed_mps": 22.22,
+          "heading_deg": 71.10216904497625,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.198353
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm điểm cafe nhanh nhất",
+          "category": "cafe",
+          "preferred_brands": [],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0013",
+        "optimal_poi_name": "Starbucks Synthetic 013",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 94.7,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0013",
+            "name": "Starbucks Synthetic 013",
+            "detour_sec": 0.0,
+            "utility_score": 94.7
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0014",
+            "name": "Highlands Synthetic 014",
+            "detour_sec": 0.0,
+            "utility_score": 94.4
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_HIGHLANDS_COLINH",
+            "name": "Highlands Coffee Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 93.5
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 143.19,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0004",
+            "POI_SYNTH_0020",
+            "POI_SYNTH_0024"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 11
+      },
+      "tags": [
+        "stress",
+        "latency",
+        "pruning_efficiency"
+      ]
+    },
+    {
+      "scenario_id": "SCN_KINE_0007",
+      "archetype": "KINEMATIC_HORIZON",
+      "description": "Kinematic horizon boundary at v=60km/h (d_min=88.9m)",
+      "input_payload": {
+        "trip_id": "trip_SCN_KINE_0007",
+        "vehicle_telemetry": {
+          "latitude": 21.018137113377303,
+          "longitude": 105.86476195526242,
+          "speed_mps": 16.67,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2006843
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm cây xăng Petrolimex gấp",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 88.92,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "kinematic",
+        "lookahead",
+        "safety_invariant"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MEDI_0008",
+      "archetype": "MEDIAN_DIVIDER",
+      "description": "Median divider trap on Co Linh corridor requiring turn penalty costing",
+      "input_payload": {
+        "trip_id": "trip_SCN_MEDI_0008",
+        "vehicle_telemetry": {
+          "latitude": 21.0205,
+          "longitude": 105.89,
+          "speed_mps": 13.89,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2049582
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm trạm xăng tiện đường nhất",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "median_divider",
+        "turn_penalty",
+        "u_turn"
+      ]
+    },
+    {
+      "scenario_id": "SCN_DEST_0009",
+      "archetype": "DESTINATION_INTEGRITY",
+      "description": "Terminal destination integrity verification under EV charging detour insertion",
+      "input_payload": {
+        "trip_id": "trip_SCN_DEST_0009",
+        "vehicle_telemetry": {
+          "latitude": 21.015482461816696,
+          "longitude": 105.84010336084225,
+          "speed_mps": 11.11,
+          "heading_deg": 80.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2091918
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm trạm sạc VinFast trên đường tới trường",
+          "category": "ev_charging",
+          "preferred_brands": [
+            "VinFast"
+          ],
+          "max_acceptable_detour_sec": 900.0,
+          "trip_context": "balanced",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
+        "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 98.8,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_VINFAST_CHARGING_AEON",
+            "name": "VinFast Charging Aeon Mall Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0027",
+            "name": "VinFast Synthetic 027",
+            "detour_sec": 0.0,
+            "utility_score": 95.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0026",
+            "name": "EVN Synthetic 026",
+            "detour_sec": 0.0,
+            "utility_score": 74.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 46.91,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0010",
+            "POI_SYNTH_0017",
+            "POI_SYNTH_0023",
+            "POI_SYNTH_0029",
+            "POI_SYNTH_0037",
+            "POI_SYNTH_0041",
+            "POI_SYNTH_0042"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 900.0
+        },
+        "candidate_count_evaluated": 16
+      },
+      "tags": [
+        "destination_integrity",
+        "multi_leg",
+        "terminal_invariant"
+      ]
+    },
+    {
+      "scenario_id": "SCN_OPER_0010",
+      "archetype": "OPERATING_HOURS",
+      "description": "Operating hours boundary trap at 22:30 filtering out closed venues",
+      "input_payload": {
+        "trip_id": "trip_SCN_OPER_0010",
+        "vehicle_telemetry": {
+          "latitude": 21.018,
+          "longitude": 105.86,
+          "speed_mps": 13.89,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2129714
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "quán cà phê mở cửa muộn",
+          "category": "cafe",
+          "preferred_brands": [],
+          "max_acceptable_detour_sec": 900.0,
+          "trip_context": "leisure_trip",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794349800.0,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_HIGHLANDS_COLINH",
+            "POI_SYNTH_0003",
+            "POI_SYNTH_0004",
+            "POI_SYNTH_0007",
+            "POI_SYNTH_0013",
+            "POI_SYNTH_0014",
+            "POI_SYNTH_0016",
+            "POI_SYNTH_0019",
+            "POI_SYNTH_0020",
+            "POI_SYNTH_0024",
+            "POI_SYNTH_0044"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 900.0
+        },
+        "candidate_count_evaluated": 11
+      },
+      "tags": [
+        "opening_hours",
+        "temporal_constraints",
+        "eta_filter"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MULT_0011",
+      "archetype": "MULTI_CRITERIA_TRADEOFF",
+      "description": "Multi-criteria trade-off under context=balanced",
+      "input_payload": {
+        "trip_id": "trip_SCN_MULT_0011",
+        "vehicle_telemetry": {
+          "latitude": 21.015583627459097,
+          "longitude": 105.82259749552236,
+          "speed_mps": 13.89,
+          "heading_deg": 80.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.214924
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "quán ăn nhà hàng ngon",
+          "category": "restaurant",
+          "preferred_brands": [
+            "Pho Thin",
+            "KFC"
+          ],
+          "max_acceptable_detour_sec": 1200.0,
+          "trip_context": "balanced",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0038",
+        "optimal_poi_name": "KFC Synthetic 038",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0038",
+            "name": "KFC Synthetic 038",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0032",
+            "name": "KFC Synthetic 032",
+            "detour_sec": 0.0,
+            "utility_score": 95.0
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0015",
+            "name": "Pho Thin Synthetic 015",
+            "detour_sec": 639.0,
+            "utility_score": 80.35
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0028",
+            "POI_SYNTH_0039",
+            "POI_SYNTH_0045"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 1200.0
+        },
+        "candidate_count_evaluated": 7
+      },
+      "tags": [
+        "ranking",
+        "utility_scoring",
+        "context_adaptation",
+        "balanced"
+      ]
+    },
+    {
+      "scenario_id": "SCN_DENS_0012",
+      "archetype": "DENSE_CORRIDOR_STRESS",
+      "description": "Dense corridor stress test for category cafe",
+      "input_payload": {
+        "trip_id": "trip_SCN_DENS_0012",
+        "vehicle_telemetry": {
+          "latitude": 21.019780203756188,
+          "longitude": 105.86076407849502,
+          "speed_mps": 16.67,
+          "heading_deg": 83.63975723013806,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2166202
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm điểm cafe nhanh nhất",
+          "category": "cafe",
+          "preferred_brands": [],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0014",
+        "optimal_poi_name": "Highlands Synthetic 014",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 94.4,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0014",
+            "name": "Highlands Synthetic 014",
+            "detour_sec": 0.0,
+            "utility_score": 94.4
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_HIGHLANDS_COLINH",
+            "name": "Highlands Coffee Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 93.5
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0007",
+            "name": "The Coffee House Synthetic 007",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 88.92,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0003",
+            "POI_SYNTH_0004",
+            "POI_SYNTH_0013",
+            "POI_SYNTH_0019",
+            "POI_SYNTH_0020",
+            "POI_SYNTH_0024",
+            "POI_SYNTH_0044"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 11
+      },
+      "tags": [
+        "stress",
+        "latency",
+        "pruning_efficiency"
+      ]
+    },
+    {
+      "scenario_id": "SCN_KINE_0013",
+      "archetype": "KINEMATIC_HORIZON",
+      "description": "Kinematic horizon boundary at v=60km/h (d_min=88.9m)",
+      "input_payload": {
+        "trip_id": "trip_SCN_KINE_0013",
+        "vehicle_telemetry": {
+          "latitude": 21.01792978671288,
+          "longitude": 105.86454182885817,
+          "speed_mps": 16.67,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2185428
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm cây xăng Petrolimex gấp",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 88.92,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "kinematic",
+        "lookahead",
+        "safety_invariant"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MEDI_0014",
+      "archetype": "MEDIAN_DIVIDER",
+      "description": "Median divider trap on Co Linh corridor requiring turn penalty costing",
+      "input_payload": {
+        "trip_id": "trip_SCN_MEDI_0014",
+        "vehicle_telemetry": {
+          "latitude": 21.0205,
+          "longitude": 105.89,
+          "speed_mps": 13.89,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2232242
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm trạm xăng tiện đường nhất",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "median_divider",
+        "turn_penalty",
+        "u_turn"
+      ]
+    },
+    {
+      "scenario_id": "SCN_DEST_0015",
+      "archetype": "DESTINATION_INTEGRITY",
+      "description": "Terminal destination integrity verification under EV charging detour insertion",
+      "input_payload": {
+        "trip_id": "trip_SCN_DEST_0015",
+        "vehicle_telemetry": {
+          "latitude": 21.014729303030656,
+          "longitude": 105.84086617602104,
+          "speed_mps": 11.11,
+          "heading_deg": 80.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2276144
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm trạm sạc VinFast trên đường tới trường",
+          "category": "ev_charging",
+          "preferred_brands": [
+            "VinFast"
+          ],
+          "max_acceptable_detour_sec": 900.0,
+          "trip_context": "balanced",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
+        "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 98.8,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_VINFAST_CHARGING_AEON",
+            "name": "VinFast Charging Aeon Mall Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0027",
+            "name": "VinFast Synthetic 027",
+            "detour_sec": 0.0,
+            "utility_score": 95.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0026",
+            "name": "EVN Synthetic 026",
+            "detour_sec": 0.0,
+            "utility_score": 74.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 46.91,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0010",
+            "POI_SYNTH_0017",
+            "POI_SYNTH_0023",
+            "POI_SYNTH_0029",
+            "POI_SYNTH_0037",
+            "POI_SYNTH_0041",
+            "POI_SYNTH_0042"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 900.0
+        },
+        "candidate_count_evaluated": 16
+      },
+      "tags": [
+        "destination_integrity",
+        "multi_leg",
+        "terminal_invariant"
+      ]
+    },
+    {
+      "scenario_id": "SCN_OPER_0016",
+      "archetype": "OPERATING_HOURS",
+      "description": "Operating hours boundary trap at 22:30 filtering out closed venues",
+      "input_payload": {
+        "trip_id": "trip_SCN_OPER_0016",
+        "vehicle_telemetry": {
+          "latitude": 21.018,
+          "longitude": 105.86,
+          "speed_mps": 13.89,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2310991
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "quán cà phê mở cửa muộn",
+          "category": "cafe",
+          "preferred_brands": [],
+          "max_acceptable_detour_sec": 900.0,
+          "trip_context": "leisure_trip",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794349800.0,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_HIGHLANDS_COLINH",
+            "POI_SYNTH_0003",
+            "POI_SYNTH_0004",
+            "POI_SYNTH_0007",
+            "POI_SYNTH_0013",
+            "POI_SYNTH_0014",
+            "POI_SYNTH_0016",
+            "POI_SYNTH_0019",
+            "POI_SYNTH_0020",
+            "POI_SYNTH_0024",
+            "POI_SYNTH_0044"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 900.0
+        },
+        "candidate_count_evaluated": 11
+      },
+      "tags": [
+        "opening_hours",
+        "temporal_constraints",
+        "eta_filter"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MULT_0017",
+      "archetype": "MULTI_CRITERIA_TRADEOFF",
+      "description": "Multi-criteria trade-off under context=commute_rush_hour",
+      "input_payload": {
+        "trip_id": "trip_SCN_MULT_0017",
+        "vehicle_telemetry": {
+          "latitude": 21.016935698546103,
+          "longitude": 105.82299030615336,
+          "speed_mps": 13.89,
+          "heading_deg": 80.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2330942
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "quán ăn nhà hàng ngon",
+          "category": "restaurant",
+          "preferred_brands": [
+            "Pho Thin",
+            "KFC"
+          ],
+          "max_acceptable_detour_sec": 1200.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0038",
+        "optimal_poi_name": "KFC Synthetic 038",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0038",
+            "name": "KFC Synthetic 038",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0032",
+            "name": "KFC Synthetic 032",
+            "detour_sec": 0.0,
+            "utility_score": 98.5
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0015",
+            "name": "Pho Thin Synthetic 015",
+            "detour_sec": 639.0,
+            "utility_score": 68.9
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0028",
+            "POI_SYNTH_0039",
+            "POI_SYNTH_0045"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 1200.0
+        },
+        "candidate_count_evaluated": 7
+      },
+      "tags": [
+        "ranking",
+        "utility_scoring",
+        "context_adaptation",
+        "commute_rush_hour"
+      ]
+    },
+    {
+      "scenario_id": "SCN_DENS_0018",
+      "archetype": "DENSE_CORRIDOR_STRESS",
+      "description": "Dense corridor stress test for category ev_charging",
+      "input_payload": {
+        "trip_id": "trip_SCN_DENS_0018",
+        "vehicle_telemetry": {
+          "latitude": 21.01699811895689,
+          "longitude": 105.85841117448669,
+          "speed_mps": 22.22,
+          "heading_deg": 94.34592556593222,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2346215
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm điểm ev_charging nhanh nhất",
+          "category": "ev_charging",
+          "preferred_brands": [],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
+        "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 94.4,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_VINFAST_CHARGING_AEON",
+            "name": "VinFast Charging Aeon Mall Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 94.4
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0027",
+            "name": "VinFast Synthetic 027",
+            "detour_sec": 0.0,
+            "utility_score": 92.9
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0026",
+            "name": "EVN Synthetic 026",
+            "detour_sec": 0.0,
+            "utility_score": 92.3
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 143.19,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0010",
+            "POI_SYNTH_0011",
+            "POI_SYNTH_0017",
+            "POI_SYNTH_0018",
+            "POI_SYNTH_0023",
+            "POI_SYNTH_0029",
+            "POI_SYNTH_0037",
+            "POI_SYNTH_0041",
+            "POI_SYNTH_0042"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 16
+      },
+      "tags": [
+        "stress",
+        "latency",
+        "pruning_efficiency"
+      ]
+    },
+    {
+      "scenario_id": "SCN_KINE_0019",
+      "archetype": "KINEMATIC_HORIZON",
+      "description": "Kinematic horizon boundary at v=60km/h (d_min=88.9m)",
+      "input_payload": {
+        "trip_id": "trip_SCN_KINE_0019",
+        "vehicle_telemetry": {
+          "latitude": 21.01842576382257,
+          "longitude": 105.86473673733222,
+          "speed_mps": 16.67,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2380013
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm cây xăng Petrolimex gấp",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 88.92,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "kinematic",
+        "lookahead",
+        "safety_invariant"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MEDI_0020",
+      "archetype": "MEDIAN_DIVIDER",
+      "description": "Median divider trap on Co Linh corridor requiring turn penalty costing",
+      "input_payload": {
+        "trip_id": "trip_SCN_MEDI_0020",
+        "vehicle_telemetry": {
+          "latitude": 21.0205,
+          "longitude": 105.89,
+          "speed_mps": 13.89,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.242335
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm trạm xăng tiện đường nhất",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "median_divider",
+        "turn_penalty",
+        "u_turn"
+      ]
+    },
+    {
+      "scenario_id": "SCN_DEST_0021",
+      "archetype": "DESTINATION_INTEGRITY",
+      "description": "Terminal destination integrity verification under EV charging detour insertion",
+      "input_payload": {
+        "trip_id": "trip_SCN_DEST_0021",
+        "vehicle_telemetry": {
+          "latitude": 21.0143250035342,
+          "longitude": 105.84059977405981,
+          "speed_mps": 11.11,
+          "heading_deg": 80.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2466857
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm trạm sạc VinFast trên đường tới trường",
+          "category": "ev_charging",
+          "preferred_brands": [
+            "VinFast"
+          ],
+          "max_acceptable_detour_sec": 900.0,
+          "trip_context": "balanced",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
+        "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 98.8,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_VINFAST_CHARGING_AEON",
+            "name": "VinFast Charging Aeon Mall Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0027",
+            "name": "VinFast Synthetic 027",
+            "detour_sec": 0.0,
+            "utility_score": 95.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0026",
+            "name": "EVN Synthetic 026",
+            "detour_sec": 0.0,
+            "utility_score": 74.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 46.91,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0010",
+            "POI_SYNTH_0017",
+            "POI_SYNTH_0023",
+            "POI_SYNTH_0029",
+            "POI_SYNTH_0037",
+            "POI_SYNTH_0041",
+            "POI_SYNTH_0042"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 900.0
+        },
+        "candidate_count_evaluated": 16
+      },
+      "tags": [
+        "destination_integrity",
+        "multi_leg",
+        "terminal_invariant"
+      ]
+    },
+    {
+      "scenario_id": "SCN_OPER_0022",
+      "archetype": "OPERATING_HOURS",
+      "description": "Operating hours boundary trap at 22:30 filtering out closed venues",
+      "input_payload": {
+        "trip_id": "trip_SCN_OPER_0022",
+        "vehicle_telemetry": {
+          "latitude": 21.018,
+          "longitude": 105.86,
+          "speed_mps": 13.89,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.250002
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "quán cà phê mở cửa muộn",
+          "category": "cafe",
+          "preferred_brands": [],
+          "max_acceptable_detour_sec": 900.0,
+          "trip_context": "leisure_trip",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794349800.0,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_HIGHLANDS_COLINH",
+            "POI_SYNTH_0003",
+            "POI_SYNTH_0004",
+            "POI_SYNTH_0007",
+            "POI_SYNTH_0013",
+            "POI_SYNTH_0014",
+            "POI_SYNTH_0016",
+            "POI_SYNTH_0019",
+            "POI_SYNTH_0020",
+            "POI_SYNTH_0024",
+            "POI_SYNTH_0044"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 900.0
+        },
+        "candidate_count_evaluated": 11
+      },
+      "tags": [
+        "opening_hours",
+        "temporal_constraints",
+        "eta_filter"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MULT_0023",
+      "archetype": "MULTI_CRITERIA_TRADEOFF",
+      "description": "Multi-criteria trade-off under context=leisure_trip",
+      "input_payload": {
+        "trip_id": "trip_SCN_MULT_0023",
+        "vehicle_telemetry": {
+          "latitude": 21.016865664818653,
+          "longitude": 105.8222491454476,
+          "speed_mps": 13.89,
+          "heading_deg": 80.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2518775
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "quán ăn nhà hàng ngon",
+          "category": "restaurant",
+          "preferred_brands": [
+            "Pho Thin",
+            "KFC"
+          ],
+          "max_acceptable_detour_sec": 1200.0,
+          "trip_context": "leisure_trip",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0038",
+        "optimal_poi_name": "KFC Synthetic 038",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0038",
+            "name": "KFC Synthetic 038",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0032",
+            "name": "KFC Synthetic 032",
+            "detour_sec": 0.0,
+            "utility_score": 95.0
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0015",
+            "name": "Pho Thin Synthetic 015",
+            "detour_sec": 639.0,
+            "utility_score": 80.35
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0028",
+            "POI_SYNTH_0039",
+            "POI_SYNTH_0045"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 1200.0
+        },
+        "candidate_count_evaluated": 7
+      },
+      "tags": [
+        "ranking",
+        "utility_scoring",
+        "context_adaptation",
+        "leisure_trip"
+      ]
+    },
+    {
+      "scenario_id": "SCN_DENS_0024",
+      "archetype": "DENSE_CORRIDOR_STRESS",
+      "description": "Dense corridor stress test for category ev_charging",
+      "input_payload": {
+        "trip_id": "trip_SCN_DENS_0024",
+        "vehicle_telemetry": {
+          "latitude": 21.01894625788702,
+          "longitude": 105.85932874187179,
+          "speed_mps": 22.22,
+          "heading_deg": 90.05587847342848,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.253471
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm điểm ev_charging nhanh nhất",
+          "category": "ev_charging",
+          "preferred_brands": [],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
+        "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 94.4,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_VINFAST_CHARGING_AEON",
+            "name": "VinFast Charging Aeon Mall Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 94.4
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0027",
+            "name": "VinFast Synthetic 027",
+            "detour_sec": 0.0,
+            "utility_score": 92.9
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0031",
+            "name": "EVN Synthetic 031",
+            "detour_sec": 0.0,
+            "utility_score": 91.4
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 143.19,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0010",
+            "POI_SYNTH_0011",
+            "POI_SYNTH_0017",
+            "POI_SYNTH_0018",
+            "POI_SYNTH_0023",
+            "POI_SYNTH_0026",
+            "POI_SYNTH_0029",
+            "POI_SYNTH_0034",
+            "POI_SYNTH_0037",
+            "POI_SYNTH_0041",
+            "POI_SYNTH_0042",
+            "POI_SYNTH_0049"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 16
+      },
+      "tags": [
+        "stress",
+        "latency",
+        "pruning_efficiency"
+      ]
+    },
+    {
+      "scenario_id": "SCN_KINE_0025",
+      "archetype": "KINEMATIC_HORIZON",
+      "description": "Kinematic horizon boundary at v=60km/h (d_min=88.9m)",
+      "input_payload": {
+        "trip_id": "trip_SCN_KINE_0025",
+        "vehicle_telemetry": {
+          "latitude": 21.017766805709595,
+          "longitude": 105.86528737450914,
+          "speed_mps": 16.67,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2561197
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm cây xăng Petrolimex gấp",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 88.92,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "kinematic",
+        "lookahead",
+        "safety_invariant"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MEDI_0026",
+      "archetype": "MEDIAN_DIVIDER",
+      "description": "Median divider trap on Co Linh corridor requiring turn penalty costing",
+      "input_payload": {
+        "trip_id": "trip_SCN_MEDI_0026",
+        "vehicle_telemetry": {
+          "latitude": 21.0205,
+          "longitude": 105.89,
+          "speed_mps": 13.89,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2603528
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm trạm xăng tiện đường nhất",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "median_divider",
+        "turn_penalty",
+        "u_turn"
+      ]
+    },
+    {
+      "scenario_id": "SCN_DEST_0027",
+      "archetype": "DESTINATION_INTEGRITY",
+      "description": "Terminal destination integrity verification under EV charging detour insertion",
+      "input_payload": {
+        "trip_id": "trip_SCN_DEST_0027",
+        "vehicle_telemetry": {
+          "latitude": 21.014216191252807,
+          "longitude": 105.84074433356581,
+          "speed_mps": 11.11,
+          "heading_deg": 80.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.264617
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm trạm sạc VinFast trên đường tới trường",
+          "category": "ev_charging",
+          "preferred_brands": [
+            "VinFast"
+          ],
+          "max_acceptable_detour_sec": 900.0,
+          "trip_context": "balanced",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
+        "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 98.8,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_VINFAST_CHARGING_AEON",
+            "name": "VinFast Charging Aeon Mall Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0027",
+            "name": "VinFast Synthetic 027",
+            "detour_sec": 0.0,
+            "utility_score": 95.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0026",
+            "name": "EVN Synthetic 026",
+            "detour_sec": 0.0,
+            "utility_score": 74.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 46.91,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0010",
+            "POI_SYNTH_0017",
+            "POI_SYNTH_0023",
+            "POI_SYNTH_0029",
+            "POI_SYNTH_0037",
+            "POI_SYNTH_0041",
+            "POI_SYNTH_0042"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 900.0
+        },
+        "candidate_count_evaluated": 16
+      },
+      "tags": [
+        "destination_integrity",
+        "multi_leg",
+        "terminal_invariant"
+      ]
+    },
+    {
+      "scenario_id": "SCN_OPER_0028",
+      "archetype": "OPERATING_HOURS",
+      "description": "Operating hours boundary trap at 22:30 filtering out closed venues",
+      "input_payload": {
+        "trip_id": "trip_SCN_OPER_0028",
+        "vehicle_telemetry": {
+          "latitude": 21.018,
+          "longitude": 105.86,
+          "speed_mps": 13.89,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2679672
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "quán cà phê mở cửa muộn",
+          "category": "cafe",
+          "preferred_brands": [],
+          "max_acceptable_detour_sec": 900.0,
+          "trip_context": "leisure_trip",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794349800.0,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_HIGHLANDS_COLINH",
+            "POI_SYNTH_0003",
+            "POI_SYNTH_0004",
+            "POI_SYNTH_0007",
+            "POI_SYNTH_0013",
+            "POI_SYNTH_0014",
+            "POI_SYNTH_0016",
+            "POI_SYNTH_0019",
+            "POI_SYNTH_0020",
+            "POI_SYNTH_0024",
+            "POI_SYNTH_0044"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 900.0
+        },
+        "candidate_count_evaluated": 11
+      },
+      "tags": [
+        "opening_hours",
+        "temporal_constraints",
+        "eta_filter"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MULT_0029",
+      "archetype": "MULTI_CRITERIA_TRADEOFF",
+      "description": "Multi-criteria trade-off under context=balanced",
+      "input_payload": {
+        "trip_id": "trip_SCN_MULT_0029",
+        "vehicle_telemetry": {
+          "latitude": 21.01422973487018,
+          "longitude": 105.82541634642239,
+          "speed_mps": 13.89,
+          "heading_deg": 80.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2697904
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "quán ăn nhà hàng ngon",
+          "category": "restaurant",
+          "preferred_brands": [
+            "Pho Thin",
+            "KFC"
+          ],
+          "max_acceptable_detour_sec": 1200.0,
+          "trip_context": "balanced",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0038",
+        "optimal_poi_name": "KFC Synthetic 038",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0038",
+            "name": "KFC Synthetic 038",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0032",
+            "name": "KFC Synthetic 032",
+            "detour_sec": 0.0,
+            "utility_score": 95.0
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0015",
+            "name": "Pho Thin Synthetic 015",
+            "detour_sec": 639.0,
+            "utility_score": 80.35
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0028",
+            "POI_SYNTH_0039",
+            "POI_SYNTH_0045"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 1200.0
+        },
+        "candidate_count_evaluated": 7
+      },
+      "tags": [
+        "ranking",
+        "utility_scoring",
+        "context_adaptation",
+        "balanced"
+      ]
+    },
+    {
+      "scenario_id": "SCN_DENS_0030",
+      "archetype": "DENSE_CORRIDOR_STRESS",
+      "description": "Dense corridor stress test for category ev_charging",
+      "input_payload": {
+        "trip_id": "trip_SCN_DENS_0030",
+        "vehicle_telemetry": {
+          "latitude": 21.017841212938716,
+          "longitude": 105.85922076346935,
+          "speed_mps": 16.67,
+          "heading_deg": 75.57308868014522,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.271372
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm điểm ev_charging nhanh nhất",
+          "category": "ev_charging",
+          "preferred_brands": [],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
+        "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 94.4,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_VINFAST_CHARGING_AEON",
+            "name": "VinFast Charging Aeon Mall Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 94.4
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0027",
+            "name": "VinFast Synthetic 027",
+            "detour_sec": 0.0,
+            "utility_score": 92.9
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0026",
+            "name": "EVN Synthetic 026",
+            "detour_sec": 0.0,
+            "utility_score": 92.3
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 88.92,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0010",
+            "POI_SYNTH_0011",
+            "POI_SYNTH_0017",
+            "POI_SYNTH_0018",
+            "POI_SYNTH_0023",
+            "POI_SYNTH_0029",
+            "POI_SYNTH_0037",
+            "POI_SYNTH_0041",
+            "POI_SYNTH_0042"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 16
+      },
+      "tags": [
+        "stress",
+        "latency",
+        "pruning_efficiency"
+      ]
+    },
+    {
+      "scenario_id": "SCN_KINE_0031",
+      "archetype": "KINEMATIC_HORIZON",
+      "description": "Kinematic horizon boundary at v=60km/h (d_min=88.9m)",
+      "input_payload": {
+        "trip_id": "trip_SCN_KINE_0031",
+        "vehicle_telemetry": {
+          "latitude": 21.017898465978565,
+          "longitude": 105.86477860306101,
+          "speed_mps": 16.67,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.274682
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm cây xăng Petrolimex gấp",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 88.92,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "kinematic",
+        "lookahead",
+        "safety_invariant"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MEDI_0032",
+      "archetype": "MEDIAN_DIVIDER",
+      "description": "Median divider trap on Co Linh corridor requiring turn penalty costing",
+      "input_payload": {
+        "trip_id": "trip_SCN_MEDI_0032",
+        "vehicle_telemetry": {
+          "latitude": 21.0205,
+          "longitude": 105.89,
+          "speed_mps": 13.89,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2790291
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm trạm xăng tiện đường nhất",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "median_divider",
+        "turn_penalty",
+        "u_turn"
+      ]
+    },
+    {
+      "scenario_id": "SCN_DEST_0033",
+      "archetype": "DESTINATION_INTEGRITY",
+      "description": "Terminal destination integrity verification under EV charging detour insertion",
+      "input_payload": {
+        "trip_id": "trip_SCN_DEST_0033",
+        "vehicle_telemetry": {
+          "latitude": 21.014138841509325,
+          "longitude": 105.84054665327488,
+          "speed_mps": 11.11,
+          "heading_deg": 80.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2832623
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm trạm sạc VinFast trên đường tới trường",
+          "category": "ev_charging",
+          "preferred_brands": [
+            "VinFast"
+          ],
+          "max_acceptable_detour_sec": 900.0,
+          "trip_context": "balanced",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
+        "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 98.8,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_VINFAST_CHARGING_AEON",
+            "name": "VinFast Charging Aeon Mall Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0027",
+            "name": "VinFast Synthetic 027",
+            "detour_sec": 0.0,
+            "utility_score": 95.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0026",
+            "name": "EVN Synthetic 026",
+            "detour_sec": 0.0,
+            "utility_score": 74.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 46.91,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0010",
+            "POI_SYNTH_0017",
+            "POI_SYNTH_0023",
+            "POI_SYNTH_0029",
+            "POI_SYNTH_0037",
+            "POI_SYNTH_0041",
+            "POI_SYNTH_0042"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 900.0
+        },
+        "candidate_count_evaluated": 16
+      },
+      "tags": [
+        "destination_integrity",
+        "multi_leg",
+        "terminal_invariant"
+      ]
+    },
+    {
+      "scenario_id": "SCN_OPER_0034",
+      "archetype": "OPERATING_HOURS",
+      "description": "Operating hours boundary trap at 22:30 filtering out closed venues",
+      "input_payload": {
+        "trip_id": "trip_SCN_OPER_0034",
+        "vehicle_telemetry": {
+          "latitude": 21.018,
+          "longitude": 105.86,
+          "speed_mps": 13.89,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2866867
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "quán cà phê mở cửa muộn",
+          "category": "cafe",
+          "preferred_brands": [],
+          "max_acceptable_detour_sec": 900.0,
+          "trip_context": "leisure_trip",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794349800.0,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_HIGHLANDS_COLINH",
+            "POI_SYNTH_0003",
+            "POI_SYNTH_0004",
+            "POI_SYNTH_0007",
+            "POI_SYNTH_0013",
+            "POI_SYNTH_0014",
+            "POI_SYNTH_0016",
+            "POI_SYNTH_0019",
+            "POI_SYNTH_0020",
+            "POI_SYNTH_0024",
+            "POI_SYNTH_0044"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 900.0
+        },
+        "candidate_count_evaluated": 11
+      },
+      "tags": [
+        "opening_hours",
+        "temporal_constraints",
+        "eta_filter"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MULT_0035",
+      "archetype": "MULTI_CRITERIA_TRADEOFF",
+      "description": "Multi-criteria trade-off under context=low_fuel",
+      "input_payload": {
+        "trip_id": "trip_SCN_MULT_0035",
+        "vehicle_telemetry": {
+          "latitude": 21.015905926954428,
+          "longitude": 105.82374871353744,
+          "speed_mps": 13.89,
+          "heading_deg": 80.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2885296
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "quán ăn nhà hàng ngon",
+          "category": "restaurant",
+          "preferred_brands": [
+            "Pho Thin",
+            "KFC"
+          ],
+          "max_acceptable_detour_sec": 1200.0,
+          "trip_context": "low_fuel",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0038",
+        "optimal_poi_name": "KFC Synthetic 038",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0038",
+            "name": "KFC Synthetic 038",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0032",
+            "name": "KFC Synthetic 032",
+            "detour_sec": 0.0,
+            "utility_score": 98.5
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0015",
+            "name": "Pho Thin Synthetic 015",
+            "detour_sec": 639.0,
+            "utility_score": 68.9
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0028",
+            "POI_SYNTH_0039",
+            "POI_SYNTH_0045"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 1200.0
+        },
+        "candidate_count_evaluated": 7
+      },
+      "tags": [
+        "ranking",
+        "utility_scoring",
+        "context_adaptation",
+        "low_fuel"
+      ]
+    },
+    {
+      "scenario_id": "SCN_DENS_0036",
+      "archetype": "DENSE_CORRIDOR_STRESS",
+      "description": "Dense corridor stress test for category cafe",
+      "input_payload": {
+        "trip_id": "trip_SCN_DENS_0036",
+        "vehicle_telemetry": {
+          "latitude": 21.019924598748794,
+          "longitude": 105.86014486292991,
+          "speed_mps": 16.67,
+          "heading_deg": 72.8835437962857,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2900708
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm điểm cafe nhanh nhất",
+          "category": "cafe",
+          "preferred_brands": [],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0013",
+        "optimal_poi_name": "Starbucks Synthetic 013",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 94.7,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0013",
+            "name": "Starbucks Synthetic 013",
+            "detour_sec": 0.0,
+            "utility_score": 94.7
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0014",
+            "name": "Highlands Synthetic 014",
+            "detour_sec": 0.0,
+            "utility_score": 94.4
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_HIGHLANDS_COLINH",
+            "name": "Highlands Coffee Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 93.5
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 88.92,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0004",
+            "POI_SYNTH_0020",
+            "POI_SYNTH_0024"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 11
+      },
+      "tags": [
+        "stress",
+        "latency",
+        "pruning_efficiency"
+      ]
+    },
+    {
+      "scenario_id": "SCN_KINE_0037",
+      "archetype": "KINEMATIC_HORIZON",
+      "description": "Kinematic horizon boundary at v=60km/h (d_min=88.9m)",
+      "input_payload": {
+        "trip_id": "trip_SCN_KINE_0037",
+        "vehicle_telemetry": {
+          "latitude": 21.01808058973374,
+          "longitude": 105.86548355057288,
+          "speed_mps": 16.67,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2923408
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm cây xăng Petrolimex gấp",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 88.92,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "kinematic",
+        "lookahead",
+        "safety_invariant"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MEDI_0038",
+      "archetype": "MEDIAN_DIVIDER",
+      "description": "Median divider trap on Co Linh corridor requiring turn penalty costing",
+      "input_payload": {
+        "trip_id": "trip_SCN_MEDI_0038",
+        "vehicle_telemetry": {
+          "latitude": 21.0205,
+          "longitude": 105.89,
+          "speed_mps": 13.89,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.2965515
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm trạm xăng tiện đường nhất",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "median_divider",
+        "turn_penalty",
+        "u_turn"
+      ]
+    },
+    {
+      "scenario_id": "SCN_DEST_0039",
+      "archetype": "DESTINATION_INTEGRITY",
+      "description": "Terminal destination integrity verification under EV charging detour insertion",
+      "input_payload": {
+        "trip_id": "trip_SCN_DEST_0039",
+        "vehicle_telemetry": {
+          "latitude": 21.014076514394706,
+          "longitude": 105.84019314250997,
+          "speed_mps": 11.11,
+          "heading_deg": 80.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.3007693
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm trạm sạc VinFast trên đường tới trường",
+          "category": "ev_charging",
+          "preferred_brands": [
+            "VinFast"
+          ],
+          "max_acceptable_detour_sec": 900.0,
+          "trip_context": "balanced",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
+        "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 98.8,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_VINFAST_CHARGING_AEON",
+            "name": "VinFast Charging Aeon Mall Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0027",
+            "name": "VinFast Synthetic 027",
+            "detour_sec": 0.0,
+            "utility_score": 95.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0026",
+            "name": "EVN Synthetic 026",
+            "detour_sec": 0.0,
+            "utility_score": 74.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 46.91,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0010",
+            "POI_SYNTH_0017",
+            "POI_SYNTH_0023",
+            "POI_SYNTH_0029",
+            "POI_SYNTH_0037",
+            "POI_SYNTH_0041",
+            "POI_SYNTH_0042"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 900.0
+        },
+        "candidate_count_evaluated": 16
+      },
+      "tags": [
+        "destination_integrity",
+        "multi_leg",
+        "terminal_invariant"
+      ]
+    },
+    {
+      "scenario_id": "SCN_OPER_0040",
+      "archetype": "OPERATING_HOURS",
+      "description": "Operating hours boundary trap at 22:30 filtering out closed venues",
+      "input_payload": {
+        "trip_id": "trip_SCN_OPER_0040",
+        "vehicle_telemetry": {
+          "latitude": 21.018,
+          "longitude": 105.86,
+          "speed_mps": 13.89,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.304151
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "quán cà phê mở cửa muộn",
+          "category": "cafe",
+          "preferred_brands": [],
+          "max_acceptable_detour_sec": 900.0,
+          "trip_context": "leisure_trip",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794349800.0,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_HIGHLANDS_COLINH",
+            "POI_SYNTH_0003",
+            "POI_SYNTH_0004",
+            "POI_SYNTH_0007",
+            "POI_SYNTH_0013",
+            "POI_SYNTH_0014",
+            "POI_SYNTH_0016",
+            "POI_SYNTH_0019",
+            "POI_SYNTH_0020",
+            "POI_SYNTH_0024",
+            "POI_SYNTH_0044"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 900.0
+        },
+        "candidate_count_evaluated": 11
+      },
+      "tags": [
+        "opening_hours",
+        "temporal_constraints",
+        "eta_filter"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MULT_0041",
+      "archetype": "MULTI_CRITERIA_TRADEOFF",
+      "description": "Multi-criteria trade-off under context=low_fuel",
+      "input_payload": {
+        "trip_id": "trip_SCN_MULT_0041",
+        "vehicle_telemetry": {
+          "latitude": 21.01625418024261,
+          "longitude": 105.82340470925678,
+          "speed_mps": 13.89,
+          "heading_deg": 80.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.3059902
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "quán ăn nhà hàng ngon",
+          "category": "restaurant",
+          "preferred_brands": [
+            "Pho Thin",
+            "KFC"
+          ],
+          "max_acceptable_detour_sec": 1200.0,
+          "trip_context": "low_fuel",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0038",
+        "optimal_poi_name": "KFC Synthetic 038",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0038",
+            "name": "KFC Synthetic 038",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0032",
+            "name": "KFC Synthetic 032",
+            "detour_sec": 0.0,
+            "utility_score": 98.5
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0015",
+            "name": "Pho Thin Synthetic 015",
+            "detour_sec": 639.0,
+            "utility_score": 68.9
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0028",
+            "POI_SYNTH_0039",
+            "POI_SYNTH_0045"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 1200.0
+        },
+        "candidate_count_evaluated": 7
+      },
+      "tags": [
+        "ranking",
+        "utility_scoring",
+        "context_adaptation",
+        "low_fuel"
+      ]
+    },
+    {
+      "scenario_id": "SCN_DENS_0042",
+      "archetype": "DENSE_CORRIDOR_STRESS",
+      "description": "Dense corridor stress test for category fuel",
+      "input_payload": {
+        "trip_id": "trip_SCN_DENS_0042",
+        "vehicle_telemetry": {
+          "latitude": 21.018424835413224,
+          "longitude": 105.86004569223867,
+          "speed_mps": 22.22,
+          "heading_deg": 92.48761832278,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.3075778
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm điểm fuel nhanh nhất",
+          "category": "fuel",
+          "preferred_brands": [],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 95.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 95.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 93.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 143.19,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "stress",
+        "latency",
+        "pruning_efficiency"
+      ]
+    },
+    {
+      "scenario_id": "SCN_KINE_0043",
+      "archetype": "KINEMATIC_HORIZON",
+      "description": "Kinematic horizon boundary at v=80km/h (d_min=143.2m)",
+      "input_payload": {
+        "trip_id": "trip_SCN_KINE_0043",
+        "vehicle_telemetry": {
+          "latitude": 21.017544386533714,
+          "longitude": 105.86493605751545,
+          "speed_mps": 22.22,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.3119352
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm cây xăng Petrolimex gấp",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 143.19,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "kinematic",
+        "lookahead",
+        "safety_invariant"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MEDI_0044",
+      "archetype": "MEDIAN_DIVIDER",
+      "description": "Median divider trap on Co Linh corridor requiring turn penalty costing",
+      "input_payload": {
+        "trip_id": "trip_SCN_MEDI_0044",
+        "vehicle_telemetry": {
+          "latitude": 21.0205,
+          "longitude": 105.89,
+          "speed_mps": 13.89,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.3162878
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm trạm xăng tiện đường nhất",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "median_divider",
+        "turn_penalty",
+        "u_turn"
+      ]
+    },
+    {
+      "scenario_id": "SCN_DEST_0045",
+      "archetype": "DESTINATION_INTEGRITY",
+      "description": "Terminal destination integrity verification under EV charging detour insertion",
+      "input_payload": {
+        "trip_id": "trip_SCN_DEST_0045",
+        "vehicle_telemetry": {
+          "latitude": 21.015039840697135,
+          "longitude": 105.8406130217394,
+          "speed_mps": 11.11,
+          "heading_deg": 80.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.3206427
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm trạm sạc VinFast trên đường tới trường",
+          "category": "ev_charging",
+          "preferred_brands": [
+            "VinFast"
+          ],
+          "max_acceptable_detour_sec": 900.0,
+          "trip_context": "balanced",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
+        "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 98.8,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_VINFAST_CHARGING_AEON",
+            "name": "VinFast Charging Aeon Mall Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0027",
+            "name": "VinFast Synthetic 027",
+            "detour_sec": 0.0,
+            "utility_score": 95.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0026",
+            "name": "EVN Synthetic 026",
+            "detour_sec": 0.0,
+            "utility_score": 74.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 46.91,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0010",
+            "POI_SYNTH_0017",
+            "POI_SYNTH_0023",
+            "POI_SYNTH_0029",
+            "POI_SYNTH_0037",
+            "POI_SYNTH_0041",
+            "POI_SYNTH_0042"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 900.0
+        },
+        "candidate_count_evaluated": 16
+      },
+      "tags": [
+        "destination_integrity",
+        "multi_leg",
+        "terminal_invariant"
+      ]
+    },
+    {
+      "scenario_id": "SCN_OPER_0046",
+      "archetype": "OPERATING_HOURS",
+      "description": "Operating hours boundary trap at 22:30 filtering out closed venues",
+      "input_payload": {
+        "trip_id": "trip_SCN_OPER_0046",
+        "vehicle_telemetry": {
+          "latitude": 21.018,
+          "longitude": 105.86,
+          "speed_mps": 13.89,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.324182
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "quán cà phê mở cửa muộn",
+          "category": "cafe",
+          "preferred_brands": [],
+          "max_acceptable_detour_sec": 900.0,
+          "trip_context": "leisure_trip",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794349800.0,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_HIGHLANDS_COLINH",
+            "POI_SYNTH_0003",
+            "POI_SYNTH_0004",
+            "POI_SYNTH_0007",
+            "POI_SYNTH_0013",
+            "POI_SYNTH_0014",
+            "POI_SYNTH_0016",
+            "POI_SYNTH_0019",
+            "POI_SYNTH_0020",
+            "POI_SYNTH_0024",
+            "POI_SYNTH_0044"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 900.0
+        },
+        "candidate_count_evaluated": 11
+      },
+      "tags": [
+        "opening_hours",
+        "temporal_constraints",
+        "eta_filter"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MULT_0047",
+      "archetype": "MULTI_CRITERIA_TRADEOFF",
+      "description": "Multi-criteria trade-off under context=leisure_trip",
+      "input_payload": {
+        "trip_id": "trip_SCN_MULT_0047",
+        "vehicle_telemetry": {
+          "latitude": 21.014796885887122,
+          "longitude": 105.82242989524451,
+          "speed_mps": 13.89,
+          "heading_deg": 80.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.3260813
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "quán ăn nhà hàng ngon",
+          "category": "restaurant",
+          "preferred_brands": [
+            "Pho Thin",
+            "KFC"
+          ],
+          "max_acceptable_detour_sec": 1200.0,
+          "trip_context": "leisure_trip",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0038",
+        "optimal_poi_name": "KFC Synthetic 038",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0038",
+            "name": "KFC Synthetic 038",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0032",
+            "name": "KFC Synthetic 032",
+            "detour_sec": 0.0,
+            "utility_score": 95.0
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0015",
+            "name": "Pho Thin Synthetic 015",
+            "detour_sec": 639.0,
+            "utility_score": 80.35
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0028",
+            "POI_SYNTH_0039",
+            "POI_SYNTH_0045"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 1200.0
+        },
+        "candidate_count_evaluated": 7
+      },
+      "tags": [
+        "ranking",
+        "utility_scoring",
+        "context_adaptation",
+        "leisure_trip"
+      ]
+    },
+    {
+      "scenario_id": "SCN_DENS_0048",
+      "archetype": "DENSE_CORRIDOR_STRESS",
+      "description": "Dense corridor stress test for category fuel",
+      "input_payload": {
+        "trip_id": "trip_SCN_DENS_0048",
+        "vehicle_telemetry": {
+          "latitude": 21.018656950739647,
+          "longitude": 105.85932080014418,
+          "speed_mps": 22.22,
+          "heading_deg": 86.58468690663861,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.3275902
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm điểm fuel nhanh nhất",
+          "category": "fuel",
+          "preferred_brands": [],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 95.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 95.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 93.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 143.19,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "stress",
+        "latency",
+        "pruning_efficiency"
+      ]
+    },
+    {
+      "scenario_id": "SCN_KINE_0049",
+      "archetype": "KINEMATIC_HORIZON",
+      "description": "Kinematic horizon boundary at v=80km/h (d_min=143.2m)",
+      "input_payload": {
+        "trip_id": "trip_SCN_KINE_0049",
+        "vehicle_telemetry": {
+          "latitude": 21.018007122504034,
+          "longitude": 105.8651668929041,
+          "speed_mps": 22.22,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.331867
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm cây xăng Petrolimex gấp",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 143.19,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "kinematic",
+        "lookahead",
+        "safety_invariant"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MEDI_0050",
+      "archetype": "MEDIAN_DIVIDER",
+      "description": "Median divider trap on Co Linh corridor requiring turn penalty costing",
+      "input_payload": {
+        "trip_id": "trip_SCN_MEDI_0050",
+        "vehicle_telemetry": {
+          "latitude": 21.0205,
+          "longitude": 105.89,
+          "speed_mps": 13.89,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794318603.3362286
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm trạm xăng tiện đường nhất",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794318603.18009,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "median_divider",
+        "turn_penalty",
+        "u_turn"
+      ]
+    }
+  ]
+}
