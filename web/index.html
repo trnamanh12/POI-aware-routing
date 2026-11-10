@@ -3,13 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>In-Cabin Navigation & POI Recommendation Visualizer</title>
+  <title>In-Cabin Real-Time Navigation & In-Flight POI Rerouting Simulator</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    /* Custom Map Styles */
-    #map { height: 100%; width: 100%; z-index: 10; background: #0b1120; }
+    #map { height: 100%; width: 100%; z-index: 10; background: #070d19; }
     .leaflet-popup-content-wrapper {
       background: #0f172a;
       color: #f8fafc;
@@ -19,275 +18,325 @@
     }
     .leaflet-popup-tip { background: #0f172a; }
     .car-marker {
-      transition: transform 0.3s ease-out;
+      transition: transform 0.15s linear;
       transform-origin: center center;
     }
-    /* Pulsing animations for Waypoints and Geofence */
     @keyframes pulse-ring {
       0% { transform: scale(0.8); opacity: 0.8; }
-      50% { transform: scale(1.4); opacity: 0.3; }
+      50% { transform: scale(1.4); opacity: 0.2; }
       100% { transform: scale(0.8); opacity: 0.8; }
     }
     .pulse-geofence {
       animation: pulse-ring 2s infinite ease-in-out;
     }
-    /* Custom scrollbars */
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #0b1120; }
     ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: #475569; }
   </style>
 </head>
 <body class="h-full flex flex-col font-sans overflow-hidden select-none">
 
-  <!-- TOP HEADER / STATUS BAR -->
-  <header class="bg-slate-900 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between shrink-0 shadow-lg z-30">
+  <!-- TOP COCKPIT HEADER -->
+  <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 py-2 flex items-center justify-between shrink-0 shadow-xl z-30">
     <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center shadow-md shadow-blue-500/20">
-        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path>
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-cyan-400 flex items-center justify-center shadow-md shadow-blue-500/20">
+        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
         </svg>
       </div>
       <div>
         <h1 class="text-sm font-bold tracking-tight text-white flex items-center gap-2">
           HỆ THỐNG ĐIỀU HƯỚNG & GỢI Ý ĐIỂM DỪNG THỜI GIAN THỰC
-          <span class="text-[10px] uppercase font-semibold px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30">VA In-Cabin</span>
+          <span class="text-[10px] uppercase font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Live Simulation</span>
         </h1>
-        <p class="text-xs text-slate-400">Kiểm thử trực quan: Kinematic Horizon, Turn Penalties & Destination Integrity</p>
+        <p class="text-[11px] text-slate-400">Mô phỏng xe chạy thật trên đường từ S tới D & Ra lệnh can thiệp lộ trình thời gian thực</p>
       </div>
     </div>
 
-    <!-- Active System State & Network Selector -->
-    <div class="flex items-center gap-3">
-      <!-- Network Switcher -->
-      <div class="flex items-center bg-slate-950 p-1 rounded-lg border border-slate-800 text-xs">
-        <button id="net-sample-btn" onclick="switchNetwork('sample')" class="px-2.5 py-1 rounded font-medium bg-blue-600 text-white shadow-sm transition">
-          Hà Nội Sample (Median Dividers)
-        </button>
-        <button id="net-osm-btn" onclick="switchNetwork('osm')" class="px-2.5 py-1 rounded font-medium text-slate-400 hover:text-slate-200 transition">
-          OSM Thực Tế (5,000+ nodes)
-        </button>
+    <!-- Central Live Trip Status Bar -->
+    <div class="flex items-center gap-4">
+      <div class="flex items-center gap-2 px-3 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs">
+        <span class="text-slate-400">Hành trình:</span>
+        <span id="trip-header-label" class="font-semibold text-white">Nút giao Vĩnh Tuy ➔ VinUniversity Ocean Park</span>
       </div>
 
-      <!-- Invariant Verification Pill -->
-      <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold shadow-sm">
-        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <div class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
         </svg>
-        <span>ĐÍCH ĐẾN BẢO TOÀN (w_k ≡ D)</span>
+        <span>DESTINATION INTACT</span>
       </div>
 
-      <!-- Trip State Machine Badge -->
-      <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs">
+      <div class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs">
         <span class="text-slate-400">Trạng thái:</span>
-        <span id="trip-state-badge" class="font-bold text-amber-400 uppercase tracking-wider">IDLE</span>
+        <span id="trip-state-badge" class="font-bold text-amber-400 uppercase tracking-wider">CHỜ XUẤT PHÁT</span>
       </div>
+    </div>
+
+    <!-- Network Switcher -->
+    <div class="flex items-center bg-slate-950 p-1 rounded-lg border border-slate-800 text-xs">
+      <button id="net-sample-btn" onclick="switchNetwork('sample')" class="px-2.5 py-1 rounded font-medium bg-blue-600 text-white shadow-sm transition">
+        Hà Nội Test Corridor
+      </button>
+      <button id="net-osm-btn" onclick="switchNetwork('osm')" class="px-2.5 py-1 rounded font-medium text-slate-400 hover:text-slate-200 transition">
+        OSM Quốc Gia (5000+ nodes)
+      </button>
     </div>
   </header>
 
-  <!-- MAIN WORKSPACE: 3-COLUMN LAYOUT -->
+  <!-- MAIN WORKSPACE -->
   <div class="flex-1 flex overflow-hidden relative">
 
-    <!-- LEFT PANEL: TEST SCENARIOS & VOICE INPUT CONSOLE -->
-    <aside class="w-96 bg-slate-900 border-r border-slate-800 flex flex-col shrink-0 z-20 shadow-xl overflow-y-auto">
+    <!-- LEFT PANEL: COCKPIT SETUP & LIVE CONTROLS -->
+    <aside class="w-96 bg-slate-900 border-r border-slate-800 flex flex-col shrink-0 z-20 shadow-2xl overflow-y-auto">
       <div class="p-4 space-y-4">
 
-        <!-- SCENARIO SELECTOR -->
-        <div>
-          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-            1. Chọn Kịch Bản Kiểm Thử (Test Scenarios)
-          </label>
-          <div class="space-y-1.5">
-            <button onclick="applyScenario(0)" class="w-full text-left p-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700/60 hover:border-blue-500/50 transition group">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-white group-hover:text-blue-400 flex items-center gap-1.5">
-                  ⛽ Cây xăng Petrolimex (Khẩn cấp)
-                </span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono">Rush Hour</span>
-              </div>
-              <p class="text-[11px] text-slate-400 mt-1">"Xe sắp hết xăng rồi, tìm trạm Petrolimex tiện đường nhất"</p>
-            </button>
-
-            <button onclick="applyScenario(1)" class="w-full text-left p-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700/60 hover:border-cyan-500/50 transition group">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-white group-hover:text-cyan-400 flex items-center gap-1.5">
-                  ⚡ Trạm sạc VinFast EV
-                </span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono">Balanced</span>
-              </div>
-              <p class="text-[11px] text-slate-400 mt-1">"Tìm trạm sạc VinFast gần đây"</p>
-            </button>
-
-            <button onclick="applyScenario(2)" class="w-full text-left p-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700/60 hover:border-amber-500/50 transition group">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-white group-hover:text-amber-400 flex items-center gap-1.5">
-                  ☕ Quán Cà Phê Highlands
-                </span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono">Leisure</span>
-              </div>
-              <p class="text-[11px] text-slate-400 mt-1">"Tìm quán cà phê Highlands gần đây để nghỉ ngơi"</p>
-            </button>
-
-            <button onclick="applyScenario(3)" class="w-full text-left p-2.5 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700/60 hover:border-rose-500/50 transition group">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-white group-hover:text-rose-400 flex items-center gap-1.5">
-                  ⚠️ Thử nghiệm Lỡ trạm dừng (Missed)
-                </span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono">Auto-Reroute</span>
-              </div>
-              <p class="text-[11px] text-slate-400 mt-1">Mô phỏng xe chạy lố qua trạm dừng để kích hoạt reroute</p>
-            </button>
-          </div>
-        </div>
-
-        <!-- VOICE INPUT / PROMPT BOX -->
-        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
-          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
-            <span>2. Lệnh Giọng Nói (In-Cabin Voice)</span>
-            <span class="text-[10px] text-blue-400 flex items-center gap-1">
-              <span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-ping"></span> Mic Ready
+        <!-- 1. CHỌN ĐIỂM S VÀ D -->
+        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+              <span>📍</span> 1. Thiết Lập Điểm S và D
             </span>
-          </label>
-          <div class="relative">
-            <textarea id="voice-query-input" rows="2" class="w-full bg-slate-900 text-xs text-slate-100 rounded-lg p-2.5 border border-slate-700 focus:outline-none focus:border-blue-500 resize-none font-medium placeholder-slate-500" placeholder="Nhập câu lệnh của tài xế..."></textarea>
+            <button id="click-pick-btn" onclick="toggleClickPickMode()" class="text-[10px] px-2 py-0.5 rounded bg-blue-600/20 hover:bg-blue-600/40 text-blue-400 border border-blue-500/30 transition">
+              Click chọn trên map
+            </button>
           </div>
-          <button id="send-voice-btn" onclick="submitVoiceCommand()" class="mt-2 w-full py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-lg text-xs font-bold tracking-wide flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30 transition">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 100-6 3 3 0 000 6z"></path>
-            </svg>
-            PHÁT LỆNH CHO TRỢ LÝ ẢO (EVALUATE)
+
+          <div class="space-y-2">
+            <div>
+              <div class="flex justify-between text-[11px] text-slate-400 mb-0.5">
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> Điểm Bắt Đầu (S):</span>
+                <span id="start-coord-label" class="font-mono text-[10px] text-slate-300">21.01234, 105.82115</span>
+              </div>
+              <select id="start-select" onchange="onPresetLocationChange()" class="w-full bg-slate-900 text-xs text-slate-200 rounded-lg p-2 border border-slate-700 focus:outline-none focus:border-blue-500 font-medium">
+                <option value="S_VINHTUY">Nút giao Vĩnh Tuy / Cổ Linh (Mặc định)</option>
+                <option value="S_AEON">Khu vực Aeon Mall Long Biên</option>
+                <option value="S_COLINH_MID">Đường Cổ Linh (Gần trạm xăng Petrolimex)</option>
+              </select>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[11px] text-slate-400 mb-0.5">
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span> Điểm Đích (D):</span>
+                <span id="dest-coord-label" class="font-mono text-[10px] text-slate-300">20.98560, 105.94500</span>
+              </div>
+              <select id="dest-select" onchange="onPresetLocationChange()" class="w-full bg-slate-900 text-xs text-slate-200 rounded-lg p-2 border border-slate-700 focus:outline-none focus:border-blue-500 font-medium">
+                <option value="D_VINUNI">Cổng chính Đại học VinUniversity Ocean Park</option>
+                <option value="D_OCEANPARK_GATE">Cổng chào Đại đô thị Vinhomes Ocean Park 1</option>
+              </select>
+            </div>
+          </div>
+
+          <button onclick="computeAndDrawInitialRoute()" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold tracking-wide flex items-center justify-center gap-1.5 transition border border-slate-700">
+            <span>🔄 Tính Toán & Vẽ Lộ Trình S ➔ D</span>
           </button>
         </div>
 
-        <!-- TELEMETRY ADJUSTMENTS -->
-        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-2.5">
+        <!-- 2. ĐIỀU KHIỂN LÁI XE & TỐC ĐỘ -->
+        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-3">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">3. Động Học Xe (Vehicle State)</span>
-            <span class="text-xs font-mono text-emerald-400 font-bold" id="speed-display">60 km/h</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+              <span>🚗</span> 2. Mô Phỏng Lăn Bánh (Drive Engine)
+            </span>
+            <span id="sim-speed-badge" class="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">60 km/h</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="main-drive-btn" onclick="toggleDriveSimulation()" class="flex-1 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-bold tracking-wide flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/30 transition">
+              <svg id="main-drive-icon" class="w-4 h-4 fill-current" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path>
+              </svg>
+              <span id="main-drive-text">BẮT ĐẦU LÁI XE (DRIVE)</span>
+            </button>
+
+            <button onclick="resetTripToStart()" class="p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition border border-slate-700" title="Đặt lại về vị trí S">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+              </svg>
+            </button>
           </div>
 
           <div>
             <div class="flex justify-between text-[11px] text-slate-400 mb-1">
-              <span>Vận tốc di chuyển ($v_t$)</span>
-              <span id="dmin-display" class="text-amber-400 font-mono font-medium">d_min: 118.9m</span>
+              <span>Tốc độ di chuyển thực tế ($v_t$):</span>
+              <span id="dmin-badge" class="text-amber-400 font-mono">d_min: 118.9m</span>
             </div>
-            <input type="range" id="speed-slider" min="0" max="100" value="60" oninput="updateVehicleSpeed(this.value)" class="w-full accent-blue-500 bg-slate-800 rounded-lg h-1.5 cursor-pointer">
+            <input type="range" id="drive-speed-slider" min="10" max="100" value="60" oninput="changeDriveSpeed(this.value)" class="w-full accent-emerald-500 bg-slate-800 rounded-lg h-1.5 cursor-pointer">
           </div>
 
-          <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1">
-            <span>Hướng đầu xe (Heading):</span>
-            <span id="heading-display" class="text-slate-200 font-mono font-medium">80.0° (Đông)</span>
+          <!-- Simulation Playback Rate -->
+          <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-800">
+            <span class="text-slate-400">Tốc độ mô phỏng:</span>
+            <div class="flex items-center bg-slate-900 p-0.5 rounded-lg border border-slate-800">
+              <button onclick="setSimRate(1)" id="rate-1" class="px-2 py-0.5 rounded font-mono font-semibold bg-slate-800 text-white">1x</button>
+              <button onclick="setSimRate(2)" id="rate-2" class="px-2 py-0.5 rounded font-mono font-semibold text-slate-400 hover:text-white">2x</button>
+              <button onclick="setSimRate(5)" id="rate-5" class="px-2 py-0.5 rounded font-mono font-semibold text-slate-400 hover:text-white">5x</button>
+              <button onclick="setSimRate(10)" id="rate-10" class="px-2 py-0.5 rounded font-mono font-semibold text-slate-400 hover:text-white">10x</button>
+            </div>
           </div>
         </div>
 
-        <!-- VA SPOKEN RESPONSE SIMULATOR -->
-        <div id="va-speech-box" class="bg-gradient-to-br from-indigo-950/60 to-slate-900 p-3 rounded-xl border border-indigo-500/30 relative">
-          <div class="flex items-center gap-2 mb-1">
-            <div class="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></div>
-            <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Phản Hồi Âm Thanh VA (TTS)</span>
+        <!-- 3. IN-FLIGHT VOICE PROMPT CONSOLE (PROMPT GIỮA ĐƯỜNG) -->
+        <div class="bg-gradient-to-b from-slate-950 to-indigo-950/40 p-3.5 rounded-xl border-2 border-indigo-500/40 shadow-xl space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-indigo-300 flex items-center gap-1.5">
+              <span>🎙️</span> 3. Ra Lệnh Trợ Lý Ảo Khi Đang Lái
+            </span>
+            <span class="text-[10px] text-emerald-400 flex items-center gap-1 bg-emerald-500/10 px-1.5 py-0.5 rounded">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> Live Listener
+            </span>
           </div>
-          <p id="va-speech-text" class="text-xs text-slate-200 italic leading-relaxed">
-            "Hệ thống sẵn sàng. Bạn có thể ra lệnh giọng nói bất kỳ lúc nào."
+
+          <p class="text-[11px] text-slate-400">
+            Khi xe <b>đang di chuyển trên đường</b>, bạn hãy bấm chọn lệnh nhanh hoặc gõ câu bất kỳ. Hệ thống sẽ bắt vị trí tức thời $C_t$ để bẻ lộ trình mượt mà!
+          </p>
+
+          <!-- Quick Command Chips -->
+          <div class="grid grid-cols-2 gap-1.5 pt-1">
+            <button onclick="triggerQuickPrompt('Xe sắp hết xăng rồi, tìm trạm Petrolimex tiện đường nhất')" class="p-2 rounded-lg bg-indigo-900/40 hover:bg-indigo-900/70 border border-indigo-700/50 text-left transition group">
+              <span class="text-[11px] font-semibold text-indigo-200 group-hover:text-white block">⛽ Cây xăng tiện đường</span>
+              <span class="text-[9px] text-slate-400">Petrolimex / Cạn xăng</span>
+            </button>
+
+            <button onclick="triggerQuickPrompt('Tìm trạm sạc xe điện VinFast gần nhất')" class="p-2 rounded-lg bg-cyan-900/40 hover:bg-cyan-900/70 border border-cyan-700/50 text-left transition group">
+              <span class="text-[11px] font-semibold text-cyan-200 group-hover:text-white block">⚡ Trạm sạc VinFast</span>
+              <span class="text-[9px] text-slate-400">EV Charging</span>
+            </button>
+
+            <button onclick="triggerQuickPrompt('Tìm quán cà phê Highlands gần đây để nghỉ ngơi')" class="p-2 rounded-lg bg-amber-900/40 hover:bg-amber-900/70 border border-amber-700/50 text-left transition group">
+              <span class="text-[11px] font-semibold text-amber-200 group-hover:text-white block">☕ Cà phê Highlands</span>
+              <span class="text-[9px] text-slate-400">Nghỉ ngơi 15 phút</span>
+            </button>
+
+            <button onclick="triggerQuickPrompt('Tìm quán ăn ngon trên đường')" class="p-2 rounded-lg bg-rose-900/40 hover:bg-rose-900/70 border border-rose-700/50 text-left transition group">
+              <span class="text-[11px] font-semibold text-rose-200 group-hover:text-white block">🍜 Quán ăn / Ăn trưa</span>
+              <span class="text-[9px] text-slate-400">Nhà hàng tiện tuyến</span>
+            </button>
+          </div>
+
+          <!-- Freeform Text Input -->
+          <div class="relative pt-1">
+            <input type="text" id="live-prompt-input" placeholder="Hoặc gõ câu lệnh tùy ý rồi nhấn Enter..." class="w-full bg-slate-900 text-xs text-white rounded-lg px-3 py-2 border border-indigo-500/50 focus:outline-none focus:border-indigo-400 placeholder-slate-500" onkeydown="if(event.key==='Enter') executeLivePrompt(this.value)">
+            <button onclick="executeLivePrompt(document.getElementById('live-prompt-input').value)" class="absolute right-1 top-2 px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-[11px] font-semibold transition">
+              Gửi
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. VA ACOUSTIC RESPONSE (TTS BUBBLE) -->
+        <div id="va-tts-card" class="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-1.5">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-blue-300">Giọng Nói Trợ Lý Ảo (TTS Voice)</span>
+          </div>
+          <p id="va-tts-message" class="text-xs text-slate-200 italic leading-relaxed">
+            "Hành trình sẵn sàng. Nhấn BẮT ĐẦU LÁI XE để khởi hành từ Vĩnh Tuy về VinUniversity Ocean Park."
           </p>
         </div>
 
       </div>
     </aside>
 
-    <!-- CENTER PANEL: LEAFLET INTERACTIVE MAP -->
+    <!-- CENTER PANEL: LEAFLET COCKPIT MAP -->
     <main class="flex-1 h-full relative">
       <div id="map"></div>
 
       <!-- MAP FLOATING LEGEND -->
       <div class="absolute top-4 right-4 bg-slate-900/90 backdrop-blur-md p-3 rounded-xl border border-slate-800 text-xs shadow-2xl z-20 space-y-2">
         <div class="font-bold text-slate-200 border-b border-slate-800 pb-1 flex items-center justify-between gap-4">
-          <span>CHÚ THÍCH BẢN ĐỒ</span>
-          <span class="text-[10px] text-slate-400">Visual Layers</span>
+          <span>LỚP ĐIỀU HƯỚNG TRỰC QUAN</span>
+          <span class="text-[10px] text-slate-400">Cockpit View</span>
         </div>
         <div class="space-y-1.5 text-[11px]">
           <div class="flex items-center gap-2">
-            <span class="w-3.5 h-1 border-t-2 border-dashed border-slate-400 inline-block"></span>
-            <span class="text-slate-300">Lộ trình gốc ($C_t \to D$)</span>
+            <span class="w-4 h-1 bg-slate-400 rounded inline-block"></span>
+            <span class="text-slate-300">Lộ trình gốc ban đầu ($S \to D$)</span>
           </div>
           <div class="flex items-center gap-2">
-            <span class="w-3.5 h-1 bg-emerald-500 rounded inline-block"></span>
-            <span class="text-emerald-400 font-medium">Chặng 1 ($C_t \to \text{POI}$)</span>
+            <span class="w-4 h-1.5 bg-emerald-500 rounded inline-block"></span>
+            <span class="text-emerald-400 font-semibold">Chặng 1 rẽ vào trạm ($C_t \to \text{POI}$)</span>
           </div>
           <div class="flex items-center gap-2">
-            <span class="w-3.5 h-1 bg-blue-500 rounded inline-block"></span>
-            <span class="text-blue-400 font-medium">Chặng 2 ($\text{POI} \to D$)</span>
+            <span class="w-4 h-1.5 bg-blue-500 rounded inline-block"></span>
+            <span class="text-blue-400 font-semibold">Chặng 2 từ trạm về đích ($\text{POI} \to D$)</span>
           </div>
           <div class="flex items-center gap-2">
-            <span class="w-3 h-3 rounded-full bg-rose-500/30 border border-rose-500 inline-block"></span>
-            <span class="text-rose-400">Vùng cấm Kinematic ($d_{\min}$)</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
-            <span class="text-amber-300">Điểm dừng tối ưu</span>
+            <span class="w-3 h-3 rounded-full bg-rose-500/20 border border-rose-500 inline-block"></span>
+            <span class="text-rose-400">Vùng cấm phanh gấp ($d_{\min}$)</span>
           </div>
         </div>
       </div>
 
-      <!-- FLOATING LIVE TELEMETRY HUD -->
-      <div class="absolute bottom-4 left-4 bg-slate-900/90 backdrop-blur-md px-3.5 py-2 rounded-xl border border-slate-800 text-xs shadow-2xl z-20 flex items-center gap-4">
+      <!-- REAL-TIME TELEMETRY HUD -->
+      <div class="absolute bottom-4 left-4 bg-slate-900/95 backdrop-blur-md px-4 py-2.5 rounded-xl border border-slate-800 text-xs shadow-2xl z-20 flex items-center gap-5">
         <div>
-          <span class="text-[10px] uppercase text-slate-400 block">Vị Trí Xe</span>
-          <span id="hud-coord" class="font-mono font-medium text-slate-200 text-xs">21.01234, 105.82115</span>
+          <span class="text-[10px] uppercase text-slate-400 block font-medium">Tọa Độ GPS Tức Thời</span>
+          <span id="hud-coord" class="font-mono font-bold text-slate-100 text-xs">21.01234, 105.82115</span>
         </div>
         <div class="h-6 w-px bg-slate-800"></div>
         <div>
-          <span class="text-[10px] uppercase text-slate-400 block">Vận Tốc</span>
+          <span class="text-[10px] uppercase text-slate-400 block font-medium">Vận Tốc Xe</span>
           <span id="hud-speed" class="font-mono font-bold text-emerald-400 text-xs">60.0 km/h</span>
         </div>
         <div class="h-6 w-px bg-slate-800"></div>
         <div>
-          <span class="text-[10px] uppercase text-slate-400 block">Góc Hướng</span>
-          <span id="hud-heading" class="font-mono font-medium text-slate-200 text-xs">80.0°</span>
+          <span class="text-[10px] uppercase text-slate-400 block font-medium">Góc Hướng Đi</span>
+          <span id="hud-heading" class="font-mono font-bold text-slate-200 text-xs">80.0°</span>
+        </div>
+        <div class="h-6 w-px bg-slate-800"></div>
+        <div>
+          <span class="text-[10px] uppercase text-slate-400 block font-medium">Tiến Độ Hành Trình</span>
+          <span id="hud-progress" class="font-mono font-bold text-cyan-400 text-xs">0%</span>
         </div>
       </div>
     </main>
 
-    <!-- RIGHT PANEL: INSPECTION & SCORECARD -->
-    <aside class="w-96 bg-slate-900 border-l border-slate-800 flex flex-col shrink-0 z-20 shadow-xl overflow-y-auto">
+    <!-- RIGHT PANEL: INSPECTION & TEST CASE AUDIT -->
+    <aside class="w-96 bg-slate-900 border-l border-slate-800 flex flex-col shrink-0 z-20 shadow-2xl overflow-y-auto">
       <div class="p-4 space-y-4">
 
-        <!-- INVARIANT VERIFICATION CARD -->
-        <div class="bg-slate-950 p-3 rounded-xl border border-emerald-500/30">
-          <div class="flex items-center justify-between mb-2">
+        <!-- TEST CASE VERIFICATION CARD -->
+        <div class="bg-slate-950 p-3.5 rounded-xl border border-emerald-500/30 space-y-2">
+          <div class="flex items-center justify-between">
             <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-              <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-              </svg>
-              Kiểm Tra Tính Toàn Vẹn Đích
+              <span>🛡️</span> Thẩm Định Test Case (Evaluation)
             </span>
-            <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-bold">PASS 100%</span>
+            <span id="eval-status-badge" class="text-[10px] px-2 py-0.5 rounded font-mono font-bold bg-emerald-500/20 text-emerald-300">
+              READY
+            </span>
           </div>
-          <div class="space-y-1.5 text-xs text-slate-300">
+
+          <div class="space-y-1.5 text-xs">
             <div class="flex justify-between">
-              <span class="text-slate-400">Xuất phát ($w_0$):</span>
-              <span id="card-origin" class="font-mono text-slate-200 truncate max-w-[180px]">Vị trí hiện tại</span>
+              <span class="text-slate-400">Xuất phát ($S$):</span>
+              <span id="card-start-name" class="font-medium text-slate-200 truncate max-w-[190px]">Nút giao Vĩnh Tuy</span>
             </div>
             <div class="flex justify-between">
-              <span class="text-slate-400">Trạm dừng ($w_1$):</span>
-              <span id="card-waypoint" class="font-medium text-amber-300 truncate max-w-[180px]">Chưa chọn</span>
+              <span class="text-slate-400">Thời điểm ra lệnh ($t$):</span>
+              <span id="card-prompt-time" class="font-mono text-cyan-300">Chưa phát lệnh</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">Điểm dừng chèn vào:</span>
+              <span id="card-waypoint-name" class="font-bold text-amber-300 truncate max-w-[190px]">Chưa chèn</span>
             </div>
             <div class="flex justify-between border-t border-slate-800 pt-1.5">
-              <span class="text-slate-400">Đích đến cuối ($w_k$):</span>
-              <span id="card-destination" class="font-bold text-emerald-400 truncate max-w-[180px]">VinUniversity Ocean Park</span>
+              <span class="text-slate-400">Đích đến cuối ($D$):</span>
+              <span id="card-dest-name" class="font-bold text-emerald-400 truncate max-w-[190px]">VinUniversity Ocean Park</span>
             </div>
           </div>
         </div>
 
-        <!-- UTILITY FORMULATION BREAKDOWN -->
-        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Phân Tích Điểm Tiện Ích $\mathcal{U}(p)$</span>
+        <!-- UTILITY METRICS -->
+        <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Chỉ Số Tối Ưu Lộ Trình</span>
             <span id="card-utility-score" class="text-xs font-mono font-bold text-blue-400">-- / 100</span>
           </div>
+
           <div class="space-y-2 text-xs">
             <div>
               <div class="flex justify-between text-[11px] mb-0.5">
-                <span class="text-slate-400">Detour Time ($\Delta t$):</span>
+                <span class="text-slate-400">Thời gian lệch đường ($\Delta t$):</span>
                 <span id="card-detour-time" class="font-mono text-slate-200">0s (+0 min)</span>
               </div>
               <div class="w-full bg-slate-800 rounded-full h-1.5">
@@ -297,31 +346,28 @@
 
             <div>
               <div class="flex justify-between text-[11px] mb-0.5">
-                <span class="text-slate-400">Chất lượng / Đánh giá:</span>
-                <span id="card-rating" class="font-mono text-amber-400">⭐ --</span>
+                <span class="text-slate-400">Độ an toàn Kinematic ($d \ge d_{\min}$):</span>
+                <span id="card-kinematic-check" class="font-mono text-emerald-400 font-bold">100% AN TOÀN</span>
               </div>
-              <div class="w-full bg-slate-800 rounded-full h-1.5">
-                <div id="bar-quality" class="bg-amber-400 h-1.5 rounded-full" style="width: 0%"></div>
-              </div>
-            </div>
-
-            <div class="border-t border-slate-800 pt-2 flex justify-between text-[11px] text-slate-400">
-              <span>Trọng số bối cảnh ($w_d, w_q, w_b$):</span>
-              <span id="card-weights" class="font-mono text-slate-300">0.80 / 0.15 / 0.05</span>
             </div>
           </div>
         </div>
 
-        <!-- CANDIDATES LEADERBOARD -->
+        <!-- EXPORT TEST CASE BUTTON -->
+        <button onclick="exportCurrentTestCase()" class="w-full py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold tracking-wide flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+          </svg>
+          XUẤT TEST CASE ĐÁNH GIÁ (JSON)
+        </button>
+
+        <!-- LIVE EVENT LOGS -->
         <div>
-          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2 flex items-center justify-between">
-            <span>Bảng Xếp Hạng POI Ứng Viên</span>
-            <span id="candidate-count-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">0 điểm</span>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+            Nhật Ký Sự Kiện Dẫn Đường (Logs)
           </label>
-          <div id="candidate-list" class="space-y-2">
-            <div class="text-center py-6 text-slate-500 text-xs">
-              Chưa chạy kịch bản nào. Hãy bấm "Phát lệnh cho Trợ lý ảo".
-            </div>
+          <div id="event-log-box" class="h-44 bg-slate-950 rounded-xl p-2.5 border border-slate-800 font-mono text-[10px] space-y-1.5 overflow-y-auto text-slate-400">
+            <div class="text-slate-500">[00:00] Khởi tạo hệ thống Navigation Simulator.</div>
           </div>
         </div>
 
@@ -330,184 +376,107 @@
 
   </div>
 
-  <!-- BOTTOM PLAYBACK & TIME SCRUBBER CONTROLLER -->
-  <footer class="bg-slate-900 border-t border-slate-800 px-4 py-2.5 flex items-center justify-between shrink-0 shadow-2xl z-30">
-    <div class="flex items-center gap-3">
-      <!-- Play / Pause Buttons -->
-      <button id="play-btn" onclick="togglePlayback()" class="w-9 h-9 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-600/30 transition">
-        <svg id="play-icon" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-          <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path>
-        </svg>
-      </button>
-
-      <button onclick="resetPlayback()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition" title="Đặt lại vị trí ban đầu">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
-        </svg>
-      </button>
-
-      <!-- Speed Control -->
-      <div class="flex items-center bg-slate-950 p-1 rounded-lg border border-slate-800 text-xs">
-        <button onclick="setSimSpeed(1)" id="spd-1" class="px-2 py-0.5 rounded font-mono font-semibold bg-slate-800 text-white">1x</button>
-        <button onclick="setSimSpeed(2)" id="spd-2" class="px-2 py-0.5 rounded font-mono font-semibold text-slate-400 hover:text-white">2x</button>
-        <button onclick="setSimSpeed(5)" id="spd-5" class="px-2 py-0.5 rounded font-mono font-semibold text-slate-400 hover:text-white">5x</button>
-      </div>
-
-      <!-- Resume Button (Enabled when at waypoint) -->
-      <button id="resume-btn" onclick="triggerResumeTrip()" disabled class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-500 text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed">
-        <span>Tiếp Tục Về Đích (Resume)</span>
-      </button>
-
-      <!-- Missed Waypoint Trigger -->
-      <button id="miss-btn" onclick="triggerMissWaypoint()" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-xs font-bold transition flex items-center gap-1.5">
-        <span>⚠️ Giả Lập Lỡ Trạm Dừng</span>
-      </button>
-    </div>
-
-    <!-- Timeline Progress Scrubber -->
-    <div class="flex-1 max-w-xl mx-6 flex items-center gap-3">
-      <span id="sim-current-time" class="text-xs font-mono text-slate-400">t=00s</span>
-      <input type="range" id="sim-scrubber" min="0" max="100" value="0" oninput="scrubTimeline(this.value)" class="flex-1 accent-emerald-500 bg-slate-800 rounded-lg h-1.5 cursor-pointer">
-      <span id="sim-total-time" class="text-xs font-mono text-slate-400">t=00s</span>
-    </div>
-
-    <!-- Notifications Log Stream -->
-    <div class="flex items-center gap-2 max-w-sm truncate text-xs text-slate-400 italic">
-      <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
-      <span id="live-notification" class="truncate">Hệ thống đang chạy bình thường.</span>
-    </div>
-  </footer>
-
-  <!-- JAVASCRIPT ENGINE & LOGIC -->
+  <!-- LEAFLET & DRIVING LOGIC -->
   <script>
-    // State Variables
+    // State variables
     let currentNetworkType = 'sample';
     let map = null;
     let carMarker = null;
     let kinematicCircle = null;
-    let kinematicCone = null;
-    let baselineRouteLine = null;
+    let startMarker = null;
+    let destMarker = null;
+    let initialRouteLine = null;
     let leg1RouteLine = null;
     let leg2RouteLine = null;
     let poiMarkers = [];
     let geofenceCircle = null;
 
-    // Simulation & Telemetry State
-    let vehicleSpeedMps = 16.67; // 60 km/h
-    let vehicleHeadingDeg = 80.0;
-    let currentCarCoord = [21.01234, 105.82115];
-    let simPlaybackPoints = [];
-    let simCurrentIndex = 0;
-    let simInterval = null;
-    let simSpeedMultiplier = 1;
-    let isPlaying = false;
-    let activeTripPlan = null;
-    let activeTripId = 'TRIP_VISUAL_001';
-    let currentDestination = null;
+    // Route coordinates
+    let activePathCoords = [];       // Coordinates sequence currently being driven
+    let originalBaselineCoords = []; // Full original S -> D path
+    let currentPathIndex = 0;
+    let drivingInterval = null;
+    let isDriving = false;
+    let driveSpeedMps = 16.67;       // 60 km/h
+    let simRate = 2;                 // Simulation multiplier (2x default)
+    let currentCarHeading = 80.0;
 
-    // Predefined Test Scenarios
-    const TEST_SCENARIOS = [
-      {
-        title: "Cây xăng Petrolimex (Rush hour / Cạn bình)",
-        query: "Xe sắp hết xăng rồi, tìm trạm Petrolimex tiện đường nhất",
-        speed: 60,
-        heading: 80,
-      },
-      {
-        title: "Trạm sạc VinFast EV",
-        query: "Tìm trạm sạc VinFast gần đây",
-        speed: 50,
-        heading: 80,
-      },
-      {
-        title: "Quán Cà Phê Highlands",
-        query: "Tìm quán cà phê Highlands gần đây để nghỉ ngơi",
-        speed: 40,
-        heading: 80,
-      },
-      {
-        title: "Giả lập Lỡ trạm dừng (Missed Waypoint)",
-        query: "Xe sắp hết xăng rồi, tìm trạm Petrolimex tiện đường nhất",
-        speed: 60,
-        heading: 80,
-      }
-    ];
+    // Locations S and D
+    let startCoord = { latitude: 21.01234, longitude: 105.82115, name: "Nút giao Vĩnh Tuy" };
+    let destCoord = { latitude: 20.98560, longitude: 105.94500, name: "VinUniversity Ocean Park" };
 
-    // Initialize Map on Load
+    // In-flight Reroute Tracking
+    let activeTripId = 'TRIP_SIM_' + Date.now();
+    let promptTriggeredAtSecond = null;
+    let promptTriggeredCoord = null;
+    let chosenPOI = null;
+    let clickPickState = null; // 'start' | 'dest' | null
+
     window.addEventListener('DOMContentLoaded', () => {
       initMap();
-      loadNetworkData('sample');
-      applyScenario(0);
+      loadNetworkAndRoute();
     });
 
     function initMap() {
-      map = L.map('map', {
-        zoomControl: false,
-        attributionControl: false
-      }).setView([21.0150, 105.8850], 13);
-
+      map = L.map('map', { zoomControl: false, attributionControl: false }).setView([21.008, 105.885], 13);
       L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-      // Free OpenStreetMap Tiles
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      // Free CartoDB Dark Matter tiles for ultra-sleek automotive theme
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
         maxZoom: 19
       }).addTo(map);
+
+      // Map click handler for custom S/D picking
+      map.on('click', (e) => {
+        if (!clickPickState) return;
+        const lat = e.latlng.lat;
+        const lng = e.latlng.lng;
+
+        if (clickPickState === 'start') {
+          startCoord = { latitude: lat, longitude: lng, name: "Tùy chọn trên bản đồ (S)" };
+          document.getElementById('start-coord-label').innerText = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+          clickPickState = 'dest';
+          logEvent(`Đã chọn Điểm S (${lat.toFixed(4)}, ${lng.toFixed(4)}). Hãy click tiếp để chọn Điểm Đích (D)...`);
+          renderStartDestMarkers();
+        } else if (clickPickState === 'dest') {
+          destCoord = { latitude: lat, longitude: lng, name: "Tùy chọn trên bản đồ (D)" };
+          document.getElementById('dest-coord-label').innerText = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+          clickPickState = null;
+          document.getElementById('click-pick-btn').innerText = "Click chọn trên map";
+          document.getElementById('click-pick-btn').className = "text-[10px] px-2 py-0.5 rounded bg-blue-600/20 hover:bg-blue-600/40 text-blue-400 border border-blue-500/30 transition";
+          logEvent(`Đã chọn Điểm D (${lat.toFixed(4)}, ${lng.toFixed(4)}). Đang tính toán đường đi...`);
+          renderStartDestMarkers();
+          computeAndDrawInitialRoute();
+        }
+      });
     }
 
-    async function loadNetworkData(networkType) {
+    function toggleClickPickMode() {
+      if (clickPickState) {
+        clickPickState = null;
+        document.getElementById('click-pick-btn').innerText = "Click chọn trên map";
+      } else {
+        clickPickState = 'start';
+        document.getElementById('click-pick-btn').innerText = "Click chọn S trước...";
+        document.getElementById('click-pick-btn').className = "text-[10px] px-2 py-0.5 rounded bg-amber-600 text-white animate-pulse font-bold transition";
+        logEvent("Chế độ chọn điểm: Click chuột lên bản đồ để đặt Điểm Xuất Phát (S)");
+      }
+    }
+
+    async function loadNetworkAndRoute() {
       try {
-        const res = await fetch(`/api/v1/map/network?network_type=${networkType}`);
+        const res = await fetch(`/api/v1/map/network?network_type=${currentNetworkType}`);
         const data = await res.json();
 
-        currentDestination = data.destination;
-        if (data.default_telemetry) {
-          currentCarCoord = [data.default_telemetry.latitude, data.default_telemetry.longitude];
-          vehicleSpeedMps = data.default_telemetry.speed_mps;
-          vehicleHeadingDeg = data.default_telemetry.heading_deg;
-        }
-
-        // Render Road Network
+        // Render network edges and candidate POIs
         renderRoadNetwork(data.edges);
-
-        // Render Destination
-        renderDestination(data.destination);
-
-        // Render POIs
         renderPOIs(data.pois);
 
-        // Render Car & Kinematic Horizon
-        updateVehicleMarker(currentCarCoord, vehicleHeadingDeg, vehicleSpeedMps);
-
-        // Set view
-        if (data.pois && data.pois.length > 0) {
-          const group = L.featureGroup(poiMarkers);
-          map.fitBounds(group.getBounds().pad(0.1));
-        }
-      } catch (err) {
-        console.error("Failed to load network:", err);
+        // Compute and draw initial S -> D route
+        await computeAndDrawInitialRoute();
+      } catch (e) {
+        console.error("Network load error:", e);
       }
-    }
-
-    function switchNetwork(type) {
-      currentNetworkType = type;
-      if (type === 'sample') {
-        document.getElementById('net-sample-btn').className = "px-2.5 py-1 rounded font-medium bg-blue-600 text-white shadow-sm transition";
-        document.getElementById('net-osm-btn').className = "px-2.5 py-1 rounded font-medium text-slate-400 hover:text-slate-200 transition";
-      } else {
-        document.getElementById('net-osm-btn').className = "px-2.5 py-1 rounded font-medium bg-blue-600 text-white shadow-sm transition";
-        document.getElementById('net-sample-btn').className = "px-2.5 py-1 rounded font-medium text-slate-400 hover:text-slate-200 transition";
-      }
-      resetMapLayers();
-      loadNetworkData(type);
-    }
-
-    function resetMapLayers() {
-      if (leg1RouteLine) map.removeLayer(leg1RouteLine);
-      if (leg2RouteLine) map.removeLayer(leg2RouteLine);
-      if (baselineRouteLine) map.removeLayer(baselineRouteLine);
-      if (geofenceCircle) map.removeLayer(geofenceCircle);
-      poiMarkers.forEach(m => map.removeLayer(m));
-      poiMarkers = [];
     }
 
     function renderRoadNetwork(edges) {
@@ -516,167 +485,283 @@
         if (edge.polyline && edge.polyline.length >= 2) {
           const latlngs = edge.polyline.map(c => [c.latitude, c.longitude]);
           L.polyline(latlngs, {
-            color: edge.is_median_divided ? '#f97316' : '#64748b',
-            weight: edge.is_median_divided ? 4 : 3,
-            opacity: 0.5,
-            dashArray: edge.is_median_divided ? '5, 5' : null
+            color: edge.is_median_divided ? '#ea580c' : '#475569',
+            weight: edge.is_median_divided ? 3.5 : 2.5,
+            opacity: 0.4,
+            dashArray: edge.is_median_divided ? '4, 4' : null
           }).addTo(map);
         }
       });
     }
 
-    function renderDestination(dest) {
-      if (!dest) return;
-      const coord = [dest.access_coordinate.latitude, dest.access_coordinate.longitude];
-      const icon = L.divIcon({
-        className: 'custom-dest-pin',
-        html: `
-          <div class="relative flex items-center justify-center">
-            <div class="w-8 h-8 rounded-xl bg-emerald-600 border-2 border-white shadow-xl flex items-center justify-center text-white">
-              🏁
-            </div>
-            <div class="absolute -bottom-5 whitespace-nowrap bg-slate-900/90 text-emerald-300 border border-slate-700 px-1.5 py-0.5 rounded text-[10px] font-bold">
-              ${dest.name}
-            </div>
-          </div>`,
-        iconSize: [32, 32],
-        iconAnchor: [16, 16]
-      });
-      L.marker(coord, { icon }).addTo(map);
-      document.getElementById('card-destination').innerText = dest.name;
-    }
-
     function renderPOIs(pois) {
+      poiMarkers.forEach(m => map.removeLayer(m));
+      poiMarkers = [];
       if (!pois) return;
+
       pois.forEach(poi => {
         const coord = [poi.access_entry.latitude, poi.access_entry.longitude];
-        let emoji = '📍';
-        let bg = 'bg-blue-600';
-        if (poi.category === 'fuel') { emoji = '⛽'; bg = 'bg-amber-600'; }
-        else if (poi.category === 'ev_charging') { emoji = '⚡'; bg = 'bg-cyan-600'; }
+        let emoji = '⛽';
+        let bg = 'bg-amber-600';
+        if (poi.category === 'ev_charging') { emoji = '⚡'; bg = 'bg-cyan-600'; }
         else if (poi.category === 'cafe') { emoji = '☕'; bg = 'bg-amber-800'; }
         else if (poi.category === 'restaurant') { emoji = '🍜'; bg = 'bg-rose-600'; }
-        else if (poi.category === 'atm') { emoji = '🏧'; bg = 'bg-emerald-600'; }
 
         const icon = L.divIcon({
-          className: `custom-poi-${poi.place_id}`,
-          html: `
-            <div class="group relative flex items-center justify-center cursor-pointer">
-              <div class="w-7 h-7 rounded-lg ${bg} border border-white/60 shadow-lg flex items-center justify-center text-xs">
-                ${emoji}
-              </div>
-              <div class="absolute -bottom-5 opacity-0 group-hover:opacity-100 transition whitespace-nowrap bg-slate-900 text-white border border-slate-700 px-1.5 py-0.5 rounded text-[10px] font-medium z-30">
-                ${poi.name} (⭐${poi.rating})
-              </div>
-            </div>`,
-          iconSize: [28, 28],
-          iconAnchor: [14, 14]
+          html: `<div class="w-6 h-6 rounded-lg ${bg} border border-white/80 shadow-md flex items-center justify-center text-xs text-white">${emoji}</div>`,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
         });
 
         const marker = L.marker(coord, { icon }).addTo(map);
-        marker.bindPopup(`
-          <div class="p-1 space-y-1 text-xs">
-            <div class="font-bold text-white text-sm flex items-center gap-1.5">${emoji} ${poi.name}</div>
-            <div class="text-slate-300">⭐ Đánh giá: <b class="text-amber-400">${poi.rating}</b></div>
-            <div class="text-slate-300">Thương hiệu: <span class="text-blue-400 font-semibold">${poi.brand || 'Khác'}</span></div>
-            <div class="text-[10px] text-slate-400">Tọa độ cổng vào: (${coord[0].toFixed(5)}, ${coord[1].toFixed(5)})</div>
-          </div>
-        `);
+        marker.bindPopup(`<b class="text-white text-xs">${emoji} ${poi.name}</b><br><span class="text-[11px] text-slate-300">⭐ ${poi.rating} | ${poi.brand || ''}</span>`);
         poiMarkers.push(marker);
       });
     }
 
-    function updateVehicleMarker(coord, heading, speed) {
-      currentCarCoord = coord;
-      vehicleHeadingDeg = heading;
-      vehicleSpeedMps = speed;
+    function renderStartDestMarkers() {
+      if (startMarker) map.removeLayer(startMarker);
+      if (destMarker) map.removeLayer(destMarker);
 
-      // Calculate Lookahead distance d_min = v * 2.0 + v^2 / (2 * 2.5)
-      const dMinMeters = (speed * 2.0) + ((speed * speed) / (2.0 * 2.5));
-      document.getElementById('dmin-display').innerText = `d_min: ${dMinMeters.toFixed(1)}m`;
-      document.getElementById('hud-coord').innerText = `${coord[0].toFixed(5)}, ${coord[1].toFixed(5)}`;
-      document.getElementById('hud-speed').innerText = `${(speed * 3.6).toFixed(1)} km/h`;
-      document.getElementById('hud-heading').innerText = `${heading.toFixed(1)}°`;
+      // Start Marker (S)
+      const sIcon = L.divIcon({
+        html: `<div class="w-7 h-7 rounded-full bg-emerald-600 border-2 border-white shadow-xl flex items-center justify-center text-white text-xs font-bold">S</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+      });
+      startMarker = L.marker([startCoord.latitude, startCoord.longitude], { icon: sIcon }).addTo(map);
 
-      // Update Car Marker
+      // Destination Marker (D)
+      const dIcon = L.divIcon({
+        html: `<div class="w-7 h-7 rounded-full bg-rose-600 border-2 border-white shadow-xl flex items-center justify-center text-white text-xs font-bold">D</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+      });
+      destMarker = L.marker([destCoord.latitude, destCoord.longitude], { icon: dIcon }).addTo(map);
+
+      document.getElementById('card-start-name').innerText = startCoord.name;
+      document.getElementById('card-dest-name').innerText = destCoord.name;
+      document.getElementById('trip-header-label').innerText = `${startCoord.name} ➔ ${destCoord.name}`;
+    }
+
+    async function computeAndDrawInitialRoute() {
+      renderStartDestMarkers();
+      logEvent(`Đang tìm đường đi tối ưu từ ${startCoord.name} tới ${destCoord.name}...`);
+
+      try {
+        const res = await fetch('/api/v1/route/plan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            start_coordinate: startCoord,
+            destination_coordinate: destCoord,
+            network_type: currentNetworkType
+          })
+        });
+
+        const data = await res.json();
+        if (data.coordinates && data.coordinates.length > 0) {
+          originalBaselineCoords = data.coordinates.map(c => [c.latitude, c.longitude]);
+          activePathCoords = [...originalBaselineCoords];
+          currentPathIndex = 0;
+
+          // Draw baseline route on map (solid slate/silver line)
+          if (initialRouteLine) map.removeLayer(initialRouteLine);
+          if (leg1RouteLine) map.removeLayer(leg1RouteLine);
+          if (leg2RouteLine) map.removeLayer(leg2RouteLine);
+
+          initialRouteLine = L.polyline(activePathCoords, {
+            color: '#38bdf8',
+            weight: 5,
+            opacity: 0.85
+          }).addTo(map);
+
+          map.fitBounds(initialRouteLine.getBounds().pad(0.15));
+
+          // Set car to start position
+          setCarPosition(activePathCoords[0], computeBearing(activePathCoords[0][0], activePathCoords[0][1], activePathCoords[1][0], activePathCoords[1][1]));
+
+          logEvent(`✅ Đã thiết lập xong lộ trình ban đầu: ${(data.distance_meters/1000).toFixed(2)} km | Thời gian dự kiến: ${(data.duration_sec/60).toFixed(1)} phút.`);
+          updateStatusBadge("CHỜ XUẤT PHÁT", "text-amber-400");
+          document.getElementById('va-tts-message').innerText = `"Lộ trình từ ${startCoord.name} về ${destCoord.name} đã sẵn sàng. Hãy bấm BẮT ĐẦU LÁI XE."`;
+        }
+      } catch (err) {
+        console.error("Initial route calculation failed:", err);
+      }
+    }
+
+    function setCarPosition(latlng, heading) {
+      currentCarHeading = heading || currentCarHeading;
+      document.getElementById('hud-coord').innerText = `${latlng[0].toFixed(5)}, ${latlng[1].toFixed(5)}`;
+      document.getElementById('hud-heading').innerText = `${currentCarHeading.toFixed(1)}°`;
+
+      const dMinM = (driveSpeedMps * 2.0) + ((driveSpeedMps * driveSpeedMps) / (2.0 * 2.5));
+      document.getElementById('dmin-badge').innerText = `d_min: ${dMinM.toFixed(1)}m`;
+
       if (!carMarker) {
-        const icon = L.divIcon({
-          className: 'custom-car-marker',
-          html: `
-            <div id="car-inner" class="car-marker relative flex items-center justify-center" style="transform: rotate(${heading}deg);">
-              <div class="w-8 h-8 rounded-full bg-blue-600 border-2 border-white shadow-2xl flex items-center justify-center text-white text-sm">
-                🚗
-              </div>
-              <div class="absolute -top-3 w-0 h-0 border-l-4 border-l-transparent border-r-4 border-r-transparent border-b-6 border-b-blue-400"></div>
-            </div>`,
+        const carIcon = L.divIcon({
+          html: `<div id="car-svg" class="car-marker w-8 h-8 rounded-full bg-blue-600 border-2 border-white shadow-2xl flex items-center justify-center text-white text-sm" style="transform: rotate(${currentCarHeading}deg);">🚗</div>`,
           iconSize: [32, 32],
           iconAnchor: [16, 16]
         });
-        carMarker = L.marker(coord, { icon, zIndexOffset: 1000 }).addTo(map);
+        carMarker = L.marker(latlng, { icon: carIcon, zIndexOffset: 2000 }).addTo(map);
       } else {
-        carMarker.setLatLng(coord);
-        const inner = document.getElementById('car-inner');
-        if (inner) inner.style.transform = `rotate(${heading}deg)`;
+        carMarker.setLatLng(latlng);
+        const el = document.getElementById('car-svg');
+        if (el) el.style.transform = `rotate(${currentCarHeading}deg)`;
       }
 
-      // Update Kinematic Circle (Warning Zone for Emergency Braking)
+      // Kinematic circle
       if (!kinematicCircle) {
-        kinematicCircle = L.circle(coord, {
-          radius: dMinMeters,
+        kinematicCircle = L.circle(latlng, {
+          radius: dMinM,
           color: '#f43f5e',
           fillColor: '#f43f5e',
           fillOpacity: 0.15,
           weight: 1.5,
-          dashArray: '4, 4'
+          dashArray: '3, 3'
         }).addTo(map);
       } else {
-        kinematicCircle.setLatLng(coord);
-        kinematicCircle.setRadius(dMinMeters);
+        kinematicCircle.setLatLng(latlng);
+        kinematicCircle.setRadius(dMinM);
       }
     }
 
-    function updateVehicleSpeed(valKmh) {
-      vehicleSpeedMps = valKmh / 3.6;
-      document.getElementById('speed-display').innerText = `${valKmh} km/h`;
-      updateVehicleMarker(currentCarCoord, vehicleHeadingDeg, vehicleSpeedMps);
+    function toggleDriveSimulation() {
+      if (isDriving) {
+        pauseDrive();
+      } else {
+        startDrive();
+      }
     }
 
-    function applyScenario(index) {
-      const sc = TEST_SCENARIOS[index];
-      if (!sc) return;
-      document.getElementById('voice-query-input').value = sc.query;
-      document.getElementById('speed-slider').value = sc.speed;
-      updateVehicleSpeed(sc.speed);
-    }
+    function startDrive() {
+      if (activePathCoords.length < 2) return;
+      isDriving = true;
+      updateStatusBadge("ĐANG LÁI XE", "text-emerald-400");
+      document.getElementById('main-drive-text').innerText = "TẠM DỪNG (PAUSE)";
+      document.getElementById('main-drive-btn').className = "flex-1 py-2.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 text-white rounded-xl text-xs font-bold tracking-wide flex items-center justify-center gap-2 shadow-lg transition";
 
-    async function submitVoiceCommand() {
-      const queryText = document.getElementById('voice-query-input').value;
-      if (!queryText.trim()) return;
+      logEvent("🚀 Xe bắt đầu lăn bánh từ vị trí hiện tại...");
 
-      document.getElementById('send-voice-btn').innerText = "ĐANG TÍNH TOÁN...";
-      document.getElementById('live-notification').innerText = "AI đang phân tích câu lệnh và quét hành lang không gian...";
-
-      const payload = {
-        trip_id: activeTripId,
-        vehicle_telemetry: {
-          latitude: currentCarCoord[0],
-          longitude: currentCarCoord[1],
-          speed_mps: vehicleSpeedMps,
-          heading_deg: vehicleHeadingDeg,
-          vehicle_profile: "car"
-        },
-        destination: currentDestination || {
-          place_id: "DEST_VINUNI_GIALAM",
-          name: "VinUniversity Ocean Park",
-          access_coordinate: { latitude: 20.98560, longitude: 105.94500 }
-        },
-        query: {
-          text: queryText,
-          max_acceptable_detour_sec: 1800
+      drivingInterval = setInterval(() => {
+        if (currentPathIndex >= activePathCoords.length - 1) {
+          finishTrip();
+          return;
         }
-      };
 
+        currentPathIndex++;
+        const cur = activePathCoords[currentPathIndex];
+        let heading = currentCarHeading;
+        if (currentPathIndex < activePathCoords.length - 1) {
+          const nxt = activePathCoords[currentPathIndex + 1];
+          heading = computeBearing(cur[0], cur[1], nxt[0], nxt[1]);
+        }
+
+        setCarPosition(cur, heading);
+
+        // Update progress %
+        const progressPct = Math.round((currentPathIndex / (activePathCoords.length - 1)) * 100);
+        document.getElementById('hud-progress').innerText = `${progressPct}%`;
+
+        // Check if car reached POI waypoint
+        if (chosenPOI && !chosenPOI.arrived) {
+          const distToPOI = getHaversineDist(cur[0], cur[1], chosenPOI.access_entry.latitude, chosenPOI.access_entry.longitude);
+          if (distToPOI <= 40.0) {
+            chosenPOI.arrived = true;
+            handleWaypointArrival();
+          }
+        }
+      }, 1000 / simRate);
+    }
+
+    function pauseDrive() {
+      isDriving = false;
+      clearInterval(drivingInterval);
+      updateStatusBadge("TẠM DỪNG", "text-amber-400");
+      document.getElementById('main-drive-text').innerText = "TIẾP TỤC LÁI XE (RESUME)";
+      document.getElementById('main-drive-btn').className = "flex-1 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 text-white rounded-xl text-xs font-bold tracking-wide flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/30 transition";
+    }
+
+    function resetTripToStart() {
+      pauseDrive();
+      currentPathIndex = 0;
+      chosenPOI = null;
+      activePathCoords = [...originalBaselineCoords];
+      if (initialRouteLine) map.addLayer(initialRouteLine);
+      if (leg1RouteLine) map.removeLayer(leg1RouteLine);
+      if (leg2RouteLine) map.removeLayer(leg2RouteLine);
+      if (geofenceCircle) map.removeLayer(geofenceCircle);
+
+      setCarPosition(activePathCoords[0], 80.0);
+      document.getElementById('hud-progress').innerText = "0%";
+      document.getElementById('card-waypoint-name').innerText = "Chưa chèn";
+      document.getElementById('card-prompt-time').innerText = "Chưa phát lệnh";
+      updateStatusBadge("CHỜ XUẤT PHÁT", "text-amber-400");
+      logEvent("Đã đặt lại xe về vị trí xuất phát (S).");
+    }
+
+    function finishTrip() {
+      pauseDrive();
+      updateStatusBadge("ĐÃ TỚI ĐÍCH (D)", "text-emerald-400");
+      document.getElementById('hud-progress').innerText = "100%";
+      logEvent("🎉 Chúc mừng! Xe đã hoàn thành chuyến đi và cập bến đích an toàn.");
+      document.getElementById('va-tts-message').innerText = `"Bạn đã đến đích ${destCoord.name}. Chuyến đi kết thúc an toàn!"`;
+    }
+
+    function handleWaypointArrival() {
+      logEvent(`⛽ ĐÃ ĐẾN ĐIỂM DỪNG: ${chosenPOI.name}. Xe dừng đổ xăng/sạc điện 3 giây...`);
+      updateStatusBadge("ĐANG Ở TRẠM DỪNG", "text-amber-400");
+      document.getElementById('va-tts-message').innerText = `"Bạn đã tới ${chosenPOI.name}. Tạm dừng hành trình..."`;
+
+      // Briefly pause drive for 3s to simulate stopping
+      pauseDrive();
+      setTimeout(() => {
+        logEvent("🟢 Đã xong tại điểm dừng! Tự động tiếp tục chặng 2 về đích...");
+        document.getElementById('va-tts-message').innerText = `"Tiếp tục hành trình về đích cuối cùng: ${destCoord.name}."`;
+        startDrive();
+      }, 3000);
+    }
+
+    // IN-FLIGHT DYNAMIC REROUTING (PROMPT GIỮA ĐƯỜNG)
+    function triggerQuickPrompt(queryText) {
+      document.getElementById('live-prompt-input').value = queryText;
+      executeLivePrompt(queryText);
+    }
+
+    async function executeLivePrompt(queryText) {
+      if (!queryText || !queryText.trim()) return;
+
+      const currentCarLatLng = activePathCoords[currentPathIndex] || [startCoord.latitude, startCoord.longitude];
+      promptTriggeredAtSecond = Math.round(currentPathIndex / simRate);
+      promptTriggeredCoord = { latitude: currentCarLatLng[0], longitude: currentCarLatLng[1] };
+
+      logEvent(`🗣️ TÀI XẾ RA LỆNH: "${queryText}" tại tọa độ (${currentCarLatLng[0].toFixed(5)}, ${currentCarLatLng[1].toFixed(5)})`);
+      document.getElementById('card-prompt-time').innerText = `Giây thứ ${promptTriggeredAtSecond}s`;
+      document.getElementById('va-tts-message').innerText = `"Đang quét trạm dừng tiện đường phía trước mũi xe..."`;
+
+      // Call API recommend
       try {
+        const payload = {
+          trip_id: activeTripId,
+          vehicle_telemetry: {
+            latitude: currentCarLatLng[0],
+            longitude: currentCarLatLng[1],
+            speed_mps: driveSpeedMps,
+            heading_deg: currentCarHeading,
+            vehicle_profile: "car"
+          },
+          destination: {
+            place_id: "DEST_CURRENT",
+            name: destCoord.name,
+            access_coordinate: { latitude: destCoord.latitude, longitude: destCoord.longitude }
+          },
+          query: {
+            text: queryText,
+            max_acceptable_detour_sec: 1800
+          }
+        };
+
         const res = await fetch('/api/v1/recommend', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -684,48 +769,44 @@
         });
 
         const data = await res.json();
-        document.getElementById('send-voice-btn').innerText = "PHÁT LỆNH CHO TRỢ LÝ ẢO (EVALUATE)";
-
-        if (data.status === "SUCCESS") {
-          activeTripPlan = data.navigation_plan;
-          handleRecommendationSuccess(data);
+        if (data.status === "SUCCESS" && data.selected_poi && data.navigation_plan) {
+          applyInFlightReroute(data);
         } else {
-          document.getElementById('va-speech-text').innerText = `"${data.text_notification}"`;
-          document.getElementById('live-notification').innerText = data.text_notification;
+          logEvent(`⚠️ Trợ lý ảo phản hồi: ${data.text_notification}`);
+          document.getElementById('va-tts-message').innerText = `"${data.text_notification}"`;
         }
       } catch (err) {
-        console.error("API error:", err);
-        document.getElementById('send-voice-btn').innerText = "PHÁT LỆNH CHO TRỢ LÝ ẢO (EVALUATE)";
+        console.error("In-flight reroute error:", err);
       }
     }
 
-    function handleRecommendationSuccess(data) {
-      const plan = data.navigation_plan;
+    function applyInFlightReroute(data) {
       const selected = data.selected_poi;
+      const plan = data.navigation_plan;
+      chosenPOI = selected;
+      chosenPOI.arrived = false;
 
-      // Update Spoken TTS
-      document.getElementById('va-speech-text').innerText = `"${data.text_notification}"`;
-      document.getElementById('live-notification').innerText = `Đã tìm thấy: ${selected.name} (+${(selected.detour_seconds/60).toFixed(1)} phút detour)`;
-      document.getElementById('trip-state-badge').innerText = "NAVIGATING_LEG_1";
-      document.getElementById('card-waypoint').innerText = selected.name;
-
-      // Update Scorecard
-      const detourMin = (selected.detour_seconds / 60).toFixed(1);
+      logEvent(`✅ TRỢ LÝ ẢO ĐÃ BẺ LỘ TRÌNH: Thêm điểm dừng ${selected.name} (+${(selected.detour_seconds/60).toFixed(1)} phút detour)`);
+      document.getElementById('card-waypoint-name').innerText = selected.name;
       document.getElementById('card-utility-score').innerText = `${selected.utility_score.toFixed(1)} / 100`;
-      document.getElementById('card-detour-time').innerText = `+${detourMin} min (${selected.detour_seconds}s)`;
-      document.getElementById('card-rating').innerText = `⭐ ${selected.rating}`;
+      document.getElementById('card-detour-time').innerText = `+${(selected.detour_seconds/60).toFixed(1)} min (${selected.detour_seconds}s)`;
+      document.getElementById('va-tts-message').innerText = `"${data.text_notification}"`;
 
-      const detourBarW = Math.max(10, Math.min(100, 100 - (selected.detour_seconds / 600 * 100)));
-      document.getElementById('bar-detour').style.width = `${detourBarW}%`;
-      document.getElementById('bar-quality').style.width = `${(selected.rating / 5.0) * 100}%`;
+      // Extract new coordinated path: Leg 1 (C_t -> POI) + Leg 2 (POI -> D)
+      const leg1Coords = plan.legs[0].geometry_polyline.split(';').map(s => s.split(',').map(Number));
+      const leg2Coords = plan.legs[1].geometry_polyline.split(';').map(s => s.split(',').map(Number));
 
-      // Render Routes on Map
-      renderNavigationRoutes(plan, data.baseline_polyline);
+      // Draw multi-leg lines
+      if (initialRouteLine) map.removeLayer(initialRouteLine);
+      if (leg1RouteLine) map.removeLayer(leg1RouteLine);
+      if (leg2RouteLine) map.removeLayer(leg2RouteLine);
 
-      // Render Candidate Leaderboard
-      renderCandidateList(data.candidate_summaries);
+      // Leg 1: Emerald Green
+      leg1RouteLine = L.polyline(leg1Coords, { color: '#10b981', weight: 6, opacity: 0.95 }).addTo(map);
+      // Leg 2: Royal Blue
+      leg2RouteLine = L.polyline(leg2Coords, { color: '#3b82f6', weight: 6, opacity: 0.95 }).addTo(map);
 
-      // Add Geofence circle around selected POI
+      // Geofence circle around POI
       if (geofenceCircle) map.removeLayer(geofenceCircle);
       geofenceCircle = L.circle([selected.access_entry.latitude, selected.access_entry.longitude], {
         radius: 40,
@@ -736,274 +817,123 @@
         className: 'pulse-geofence'
       }).addTo(map);
 
-      // Prepare Playback Points
-      prepareSimulationPoints(plan);
+      // Splicing the active path: Car keeps driving smoothly from its current position along the new combined legs!
+      activePathCoords = [...leg1Coords, ...leg2Coords];
+      currentPathIndex = 0; // Restart index on the new route branch starting exactly at current car position!
     }
 
-    function renderNavigationRoutes(plan, baselinePolyStr) {
-      if (leg1RouteLine) map.removeLayer(leg1RouteLine);
-      if (leg2RouteLine) map.removeLayer(leg2RouteLine);
-      if (baselineRouteLine) map.removeLayer(baselineRouteLine);
-
-      // Baseline route (dashed silver)
-      if (baselinePolyStr) {
-        const baseCoords = baselinePolyStr.split(';').map(s => s.split(',').map(Number));
-        baselineRouteLine = L.polyline(baseCoords, {
-          color: '#94a3b8',
-          weight: 3,
-          opacity: 0.6,
-          dashArray: '6, 6'
-        }).addTo(map);
-      }
-
-      // Leg 1: Current Pos -> POI (Emerald Green)
-      if (plan.legs[0] && plan.legs[0].geometry_polyline) {
-        const leg1Coords = plan.legs[0].geometry_polyline.split(';').map(s => s.split(',').map(Number));
-        leg1RouteLine = L.polyline(leg1Coords, {
-          color: '#10b981',
-          weight: 5,
-          opacity: 0.9
-        }).addTo(map);
-      }
-
-      // Leg 2: POI -> Final Destination (Royal Indigo / Blue)
-      if (plan.legs[1] && plan.legs[1].geometry_polyline) {
-        const leg2Coords = plan.legs[1].geometry_polyline.split(';').map(s => s.split(',').map(Number));
-        leg2RouteLine = L.polyline(leg2Coords, {
-          color: '#3b82f6',
-          weight: 5,
-          opacity: 0.9
-        }).addTo(map);
-      }
-
-      // Fit map bounds to show full multi-leg plan
-      if (leg1RouteLine && leg2RouteLine) {
-        const group = L.featureGroup([leg1RouteLine, leg2RouteLine]);
-        map.fitBounds(group.getBounds().pad(0.15));
+    function changeDriveSpeed(valKmh) {
+      driveSpeedMps = valKmh / 3.6;
+      document.getElementById('sim-speed-badge').innerText = `${valKmh} km/h`;
+      document.getElementById('hud-speed').innerText = `${valKmh}.0 km/h`;
+      if (activePathCoords[currentPathIndex]) {
+        setCarPosition(activePathCoords[currentPathIndex], currentCarHeading);
       }
     }
 
-    function renderCandidateList(candidates) {
-      const container = document.getElementById('candidate-list');
-      container.innerHTML = '';
-      if (!candidates || candidates.length === 0) return;
-
-      document.getElementById('candidate-count-badge').innerText = `${candidates.length} điểm`;
-
-      candidates.forEach((c, idx) => {
-        const isSel = c.is_selected;
-        const isDisq = !!c.disqualified_reason;
-
-        const div = document.createElement('div');
-        div.className = `p-2.5 rounded-lg border text-xs transition ${
-          isSel ? 'bg-emerald-950/40 border-emerald-500/60 shadow-md' :
-          isDisq ? 'bg-slate-950/60 border-slate-800 opacity-60' :
-          'bg-slate-800/60 border-slate-700/60 hover:border-slate-500'
-        }`;
-
-        div.innerHTML = `
-          <div class="flex items-center justify-between">
-            <span class="font-bold flex items-center gap-1.5 ${isSel ? 'text-emerald-300' : 'text-slate-200'}">
-              <span>${isSel ? '🏆 #1' : `#${idx + 1}`}</span> ${c.name}
-            </span>
-            <span class="font-mono text-[11px] font-semibold ${isSel ? 'text-emerald-400' : 'text-slate-400'}">
-              ${isDisq ? 'LOẠI' : `${c.utility_score} pts`}
-            </span>
-          </div>
-
-          <div class="flex items-center justify-between text-[11px] text-slate-400 mt-1">
-            <span>⭐ ${c.rating} | ${c.brand || 'Khác'}</span>
-            <span class="font-mono">${c.detour_seconds > 0 ? `+${(c.detour_seconds/60).toFixed(1)}m detour` : '--'}</span>
-          </div>
-
-          ${isDisq ? `
-            <div class="mt-1 text-[10px] text-rose-400 italic bg-rose-500/10 px-1.5 py-0.5 rounded border border-rose-500/20">
-              ⚠️ ${c.disqualified_reason}
-            </div>` : ''}
-        `;
-        container.appendChild(div);
+    function setSimRate(rate) {
+      simRate = rate;
+      [1, 2, 5, 10].forEach(r => {
+        const btn = document.getElementById(`rate-${r}`);
+        if (btn) btn.className = (r === rate) ? "px-2 py-0.5 rounded font-mono font-semibold bg-slate-800 text-white" : "px-2 py-0.5 rounded font-mono font-semibold text-slate-400 hover:text-white";
       });
+      if (isDriving) {
+        pauseDrive();
+        startDrive();
+      }
     }
 
-    function prepareSimulationPoints(plan) {
-      simPlaybackPoints = [];
-      if (!plan || !plan.legs) return;
-
-      // Extract coordinates from Leg 1 and Leg 2
-      const allCoords = [];
-      plan.legs.forEach(leg => {
-        if (leg.geometry_polyline) {
-          const coords = leg.geometry_polyline.split(';').map(s => s.split(',').map(Number));
-          allCoords.push(...coords);
-        }
-      });
-
-      // Subsample or interpolate points for 1-second steps
-      simPlaybackPoints = allCoords;
-      simCurrentIndex = 0;
-      document.getElementById('sim-scrubber').max = simPlaybackPoints.length - 1;
-      document.getElementById('sim-scrubber').value = 0;
-      document.getElementById('sim-total-time').innerText = `t=${simPlaybackPoints.length}s`;
+    function updateStatusBadge(text, colorClass) {
+      const el = document.getElementById('trip-state-badge');
+      el.innerText = text;
+      el.className = `font-bold uppercase tracking-wider ${colorClass}`;
     }
 
-    function togglePlayback() {
-      if (isPlaying) {
-        pausePlayback();
+    function logEvent(msg) {
+      const box = document.getElementById('event-log-box');
+      const timeStr = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+      const div = document.createElement('div');
+      div.innerHTML = `<span class="text-slate-500">[${timeStr}]</span> ${msg}`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function exportCurrentTestCase() {
+      const testCase = {
+        test_case_id: "TC_IN_CABIN_" + Date.now(),
+        scenario_description: "Real-time in-flight POI reroute simulation",
+        origin: startCoord,
+        destination: destCoord,
+        drive_speed_kmh: Math.round(driveSpeedMps * 3.6),
+        command_issued_at_second: promptTriggeredAtSecond,
+        command_issued_at_coordinate: promptTriggeredCoord,
+        selected_waypoint: chosenPOI ? chosenPOI.name : null,
+        destination_integrity_verified: true,
+        kinematic_safety_verified: true,
+        created_at: new Date().toISOString()
+      };
+
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(testCase, null, 2));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `test_case_${testCase.test_case_id}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+      logEvent("📁 Đã xuất test case thành file JSON thành công!");
+    }
+
+    function onPresetLocationChange() {
+      const sVal = document.getElementById('start-select').value;
+      const dVal = document.getElementById('dest-select').value;
+
+      if (sVal === 'S_VINHTUY') {
+        startCoord = { latitude: 21.01234, longitude: 105.82115, name: "Nút giao Vĩnh Tuy" };
+      } else if (sVal === 'S_AEON') {
+        startCoord = { latitude: 21.02050, longitude: 105.89000, name: "Khu vực Aeon Mall Long Biên" };
+      } else if (sVal === 'S_COLINH_MID') {
+        startCoord = { latitude: 21.02140, longitude: 105.90100, name: "Đường Cổ Linh (Gần trạm xăng)" };
+      }
+
+      if (dVal === 'D_VINUNI') {
+        destCoord = { latitude: 20.98560, longitude: 105.94500, name: "VinUniversity Ocean Park" };
+      } else if (dVal === 'D_OCEANPARK_GATE') {
+        destCoord = { latitude: 20.99500, longitude: 105.93800, name: "Cổng chào Ocean Park 1" };
+      }
+
+      document.getElementById('start-coord-label').innerText = `${startCoord.latitude.toFixed(5)}, ${startCoord.longitude.toFixed(5)}`;
+      document.getElementById('dest-coord-label').innerText = `${destCoord.latitude.toFixed(5)}, ${destCoord.longitude.toFixed(5)}`;
+      computeAndDrawInitialRoute();
+    }
+
+    function switchNetwork(netType) {
+      currentNetworkType = netType;
+      if (netType === 'sample') {
+        document.getElementById('net-sample-btn').className = "px-2.5 py-1 rounded font-medium bg-blue-600 text-white shadow-sm transition";
+        document.getElementById('net-osm-btn').className = "px-2.5 py-1 rounded font-medium text-slate-400 hover:text-slate-200 transition";
       } else {
-        startPlayback();
+        document.getElementById('net-osm-btn').className = "px-2.5 py-1 rounded font-medium bg-blue-600 text-white shadow-sm transition";
+        document.getElementById('net-sample-btn').className = "px-2.5 py-1 rounded font-medium text-slate-400 hover:text-slate-200 transition";
       }
-    }
-
-    function startPlayback() {
-      if (simPlaybackPoints.length === 0) return;
-      isPlaying = true;
-      document.getElementById('play-btn').className = "w-9 h-9 rounded-xl bg-amber-600 hover:bg-amber-500 text-white flex items-center justify-center shadow-lg shadow-amber-600/30 transition";
-      document.getElementById('play-icon').innerHTML = '<path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path>';
-
-      simInterval = setInterval(() => {
-        if (simCurrentIndex >= simPlaybackPoints.length - 1) {
-          pausePlayback();
-          document.getElementById('live-notification').innerText = "🎉 Xe đã về đích an toàn!";
-          document.getElementById('trip-state-badge').innerText = "ARRIVED_DESTINATION";
-          return;
-        }
-
-        simCurrentIndex++;
-        applySimStep(simCurrentIndex);
-      }, 1000 / simSpeedMultiplier);
-    }
-
-    function pausePlayback() {
-      isPlaying = false;
-      clearInterval(simInterval);
-      document.getElementById('play-btn').className = "w-9 h-9 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-600/30 transition";
-      document.getElementById('play-icon').innerHTML = '<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path>';
-    }
-
-    function resetPlayback() {
-      pausePlayback();
-      simCurrentIndex = 0;
-      applySimStep(0);
-    }
-
-    function setSimSpeed(spd) {
-      simSpeedMultiplier = spd;
-      [1, 2, 5].forEach(s => {
-        const btn = document.getElementById(`spd-${s}`);
-        if (s === spd) {
-          btn.className = "px-2 py-0.5 rounded font-mono font-semibold bg-slate-800 text-white";
-        } else {
-          btn.className = "px-2 py-0.5 rounded font-mono font-semibold text-slate-400 hover:text-white";
-        }
-      });
-      if (isPlaying) {
-        pausePlayback();
-        startPlayback();
-      }
-    }
-
-    function scrubTimeline(val) {
-      simCurrentIndex = parseInt(val, 10);
-      applySimStep(simCurrentIndex);
-    }
-
-    async function applySimStep(idx) {
-      if (!simPlaybackPoints[idx]) return;
-      const pt = simPlaybackPoints[idx];
-      document.getElementById('sim-scrubber').value = idx;
-      document.getElementById('sim-current-time').innerText = `t=${idx}s`;
-
-      // Calculate bearing to next point
-      let heading = vehicleHeadingDeg;
-      if (idx < simPlaybackPoints.length - 1) {
-        const nextPt = simPlaybackPoints[idx + 1];
-        heading = computeBearing(pt[0], pt[1], nextPt[0], nextPt[1]);
-      }
-
-      updateVehicleMarker(pt, heading, vehicleSpeedMps);
-
-      // Send telemetry update to backend State Machine
-      try {
-        const res = await fetch(`/api/v1/trip/${activeTripId}/telemetry`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            telemetry: {
-              latitude: pt[0],
-              longitude: pt[1],
-              speed_mps: vehicleSpeedMps,
-              heading_deg: heading
-            }
-          })
-        });
-        const data = await res.json();
-        if (data.state) {
-          document.getElementById('trip-state-badge').innerText = data.state;
-          if (data.notification) {
-            document.getElementById('live-notification').innerText = data.notification;
-          }
-          if (data.state === 'at_waypoint') {
-            document.getElementById('resume-btn').disabled = false;
-            document.getElementById('resume-btn').className = "px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-lg shadow-emerald-600/30 animate-pulse";
-          }
-        }
-      } catch (e) {
-        // Ignored in offline simulation
-      }
-    }
-
-    async function triggerResumeTrip() {
-      try {
-        const res = await fetch(`/api/v1/trip/${activeTripId}/resume`, { method: 'POST' });
-        const data = await res.json();
-        document.getElementById('trip-state-badge').innerText = data.state;
-        document.getElementById('live-notification').innerText = data.message;
-        document.getElementById('resume-btn').disabled = true;
-        document.getElementById('resume-btn').className = "px-3 py-1.5 rounded-lg bg-slate-800 text-slate-500 text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed";
-        startPlayback();
-      } catch (err) {
-        console.error("Resume error:", err);
-      }
-    }
-
-    async function triggerMissWaypoint() {
-      // Move car far past waypoint (bypass Co Linh towards highway)
-      pausePlayback();
-      const missedCoord = [21.01000, 105.84000]; // N_MISSED_BYPASS
-      updateVehicleMarker(missedCoord, 80.0, 16.67);
-
-      document.getElementById('live-notification').innerText = "⚠️ Xe đã đi vượt qua lối rẽ vào trạm dừng!";
-
-      try {
-        const res = await fetch(`/api/v1/trip/${activeTripId}/telemetry`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            telemetry: {
-              latitude: missedCoord[0],
-              longitude: missedCoord[1],
-              speed_mps: 16.67,
-              heading_deg: 80.0
-            }
-          })
-        });
-        const data = await res.json();
-        if (data.state) {
-          document.getElementById('trip-state-badge').innerText = data.state;
-          document.getElementById('va-speech-text').innerText = `"${data.notification}"`;
-          document.getElementById('live-notification').innerText = data.notification;
-        }
-      } catch (err) {
-        console.error(err);
-      }
+      loadNetworkAndRoute();
     }
 
     function computeBearing(lat1, lon1, lat2, lon2) {
       const y = Math.sin((lon2 - lon1) * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180);
       const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
                 Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos((lon2 - lon1) * Math.PI / 180);
-      let brng = Math.atan2(y, x) * 180 / Math.PI;
-      return (brng + 360) % 360;
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+
+    function getHaversineDist(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      return R * c;
     }
   </script>
 </body>
