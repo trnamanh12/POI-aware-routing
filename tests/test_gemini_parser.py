@@ -9,15 +9,16 @@ def test_gemini_parser_fallback_without_api_key():
     """
     When GEMINI_API_KEY is not set, parser should cleanly fallback to TextQueryParser.
     """
-    parser = GeminiQueryParser(api_key=None)
-    assert not parser.is_ai_enabled
+    with patch.dict("os.environ", {"GEMINI_API_KEY": "", "GOOGLE_API_KEY": ""}):
+        parser = GeminiQueryParser(api_key=None)
+        assert not parser.is_ai_enabled
 
-    query = TextQuery(text="Tìm trạm xăng Petrolimex gần nhất")
-    result = parser.parse(query)
+        query = TextQuery(text="Tìm trạm xăng Petrolimex gần nhất")
+        result = parser.parse(query)
 
-    assert result.category == POICategory.FUEL
-    assert "Petrolimex" in result.preferred_brands
-    assert result.trip_context == TripContext.COMMUTE_RUSH_HOUR or result.trip_context == TripContext.BALANCED
+        assert result.category == POICategory.FUEL
+        assert "Petrolimex" in result.preferred_brands
+        assert result.trip_context == TripContext.COMMUTE_RUSH_HOUR or result.trip_context == TripContext.BALANCED
 
 
 def test_gemini_parser_with_mocked_gemini_response():
