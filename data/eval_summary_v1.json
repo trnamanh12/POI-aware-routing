@@ -1,0 +1,72 @@
+{
+  "suite_id": "SUITE_1794324692",
+  "total_scenarios": 50,
+  "evaluable_scenarios": 35,
+  "success_rate_pct": 70.0,
+  "drr_pct": 100.0,
+  "lvr_pct": 0.0,
+  "hit1_rate_pct": 100.0,
+  "hit3_rate_pct": 100.0,
+  "mean_optimality_gap_pct": 0.0,
+  "latency_p50_ms": 2.87,
+  "latency_p95_ms": 3.69,
+  "latency_p99_ms": 5.31,
+  "archetype_breakdown": {
+    "KINEMATIC_HORIZON": {
+      "total": 9.0,
+      "success_rate_pct": 100.0,
+      "hit1_rate_pct": 100.0,
+      "hit3_rate_pct": 100.0,
+      "lvr_violations": 0.0,
+      "drr_retained_pct": 100.0,
+      "mean_gap_pct": 0.0
+    },
+    "MEDIAN_DIVIDER": {
+      "total": 9.0,
+      "success_rate_pct": 100.0,
+      "hit1_rate_pct": 100.0,
+      "hit3_rate_pct": 100.0,
+      "lvr_violations": 0.0,
+      "drr_retained_pct": 100.0,
+      "mean_gap_pct": 0.0
+    },
+    "DESTINATION_INTEGRITY": {
+      "total": 8.0,
+      "success_rate_pct": 100.0,
+      "hit1_rate_pct": 100.0,
+      "hit3_rate_pct": 100.0,
+      "lvr_violations": 0.0,
+      "drr_retained_pct": 100.0,
+      "mean_gap_pct": 0.0
+    },
+    "OPERATING_HOURS": {
+      "total": 8.0,
+      "success_rate_pct": 50.0,
+      "hit1_rate_pct": 100.0,
+      "hit3_rate_pct": 100.0,
+      "lvr_violations": 0.0,
+      "drr_retained_pct": 100.0,
+      "mean_gap_pct": 0.0
+    },
+    "MULTI_CRITERIA_TRADEOFF": {
+      "total": 8.0,
+      "success_rate_pct": 0.0,
+      "hit1_rate_pct": 0.0,
+      "hit3_rate_pct": 0.0,
+      "lvr_violations": 0.0,
+      "drr_retained_pct": 100.0,
+      "mean_gap_pct": 0.0
+    },
+    "DENSE_CORRIDOR_STRESS": {
+      "total": 8.0,
+      "success_rate_pct": 62.5,
+      "hit1_rate_pct": 100.0,
+      "hit3_rate_pct": 100.0,
+      "lvr_violations": 0.0,
+      "drr_retained_pct": 100.0,
+      "mean_gap_pct": 0.0
+    }
+  },
+  "passed_quality_gates": true,
+  "gate_failures": []
+}

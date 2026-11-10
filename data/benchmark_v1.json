@@ -1,8 +1,8 @@
 {
   "metadata": {
-    "suite_id": "SUITE_1794318603",
+    "suite_id": "SUITE_1794324692",
     "version": "1.0.0",
-    "created_at": "2026-11-10T13:50:03.180092+00:00",
+    "created_at": "2026-11-10T15:31:32.618149+00:00",
     "seed": 42,
     "scenario_count": 50,
     "archetype_distribution": {
@@ -27,7 +27,7 @@
           "speed_mps": 16.67,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.1801298
+          "timestamp": 1794324692.61819
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -54,7 +54,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -128,7 +128,7 @@
           "speed_mps": 13.89,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.1862812
+          "timestamp": 1794324692.6244879
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -155,7 +155,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -229,7 +229,7 @@
           "speed_mps": 11.11,
           "heading_deg": 80.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.1908376
+          "timestamp": 1794324692.628892
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -256,7 +256,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
         "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
         "optimal_detour_sec": 0.0,
@@ -309,7 +309,7 @@
     {
       "scenario_id": "SCN_OPER_0004",
       "archetype": "OPERATING_HOURS",
-      "description": "Operating hours boundary trap at 22:30 filtering out closed venues",
+      "description": "Operating hours filter: 24/7 fuel station open at 22:30",
       "input_payload": {
         "trip_id": "trip_SCN_OPER_0004",
         "vehicle_telemetry": {
@@ -318,7 +318,7 @@
           "speed_mps": 13.89,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.1948643
+          "timestamp": 1794324692.6327493
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -334,40 +334,72 @@
           "access_node_id": "N_VINUNI_ENTRY"
         },
         "query": {
-          "text": "quán cà phê mở cửa muộn",
-          "category": "cafe",
-          "preferred_brands": [],
-          "max_acceptable_detour_sec": 900.0,
-          "trip_context": "leisure_trip",
+          "text": "tìm cây xăng mở cửa ban đêm 24/7",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
           "min_rating": 3.5
         }
       },
       "ground_truth": {
         "oracle_eval_time_epoch": 1794349800.0,
-        "optimal_poi_id": null,
-        "optimal_poi_name": null,
-        "optimal_detour_sec": null,
-        "optimal_utility_score": null,
-        "ranked_top_k": [],
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
         "invariants": {
           "min_lookahead_distance_m": 66.37,
           "forbidden_poi_ids": [
-            "POI_HIGHLANDS_COLINH",
-            "POI_SYNTH_0003",
-            "POI_SYNTH_0004",
-            "POI_SYNTH_0007",
-            "POI_SYNTH_0013",
-            "POI_SYNTH_0014",
-            "POI_SYNTH_0016",
-            "POI_SYNTH_0019",
-            "POI_SYNTH_0020",
-            "POI_SYNTH_0024",
-            "POI_SYNTH_0044"
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
           ],
           "must_retain_destination": true,
-          "max_allowed_detour_sec": 900.0
+          "max_allowed_detour_sec": 600.0
         },
-        "candidate_count_evaluated": 11
+        "candidate_count_evaluated": 23
       },
       "tags": [
         "opening_hours",
@@ -378,16 +410,16 @@
     {
       "scenario_id": "SCN_MULT_0005",
       "archetype": "MULTI_CRITERIA_TRADEOFF",
-      "description": "Multi-criteria trade-off under context=balanced",
+      "description": "Multi-criteria trade-off under context=commute_rush_hour",
       "input_payload": {
         "trip_id": "trip_SCN_MULT_0005",
         "vehicle_telemetry": {
-          "latitude": 21.014344485008277,
-          "longitude": 105.82578263618488,
+          "latitude": 21.01370919387085,
+          "longitude": 105.82384430309025,
           "speed_mps": 13.89,
           "heading_deg": 80.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.196761
+          "timestamp": 1794324692.636995
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -410,43 +442,25 @@
             "KFC"
           ],
           "max_acceptable_detour_sec": 1200.0,
-          "trip_context": "balanced",
+          "trip_context": "commute_rush_hour",
           "min_rating": 3.5
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
-        "optimal_poi_id": "POI_SYNTH_0038",
-        "optimal_poi_name": "KFC Synthetic 038",
-        "optimal_detour_sec": 0.0,
-        "optimal_utility_score": 100.0,
-        "ranked_top_k": [
-          {
-            "rank": 1,
-            "place_id": "POI_SYNTH_0038",
-            "name": "KFC Synthetic 038",
-            "detour_sec": 0.0,
-            "utility_score": 100.0
-          },
-          {
-            "rank": 2,
-            "place_id": "POI_SYNTH_0032",
-            "name": "KFC Synthetic 032",
-            "detour_sec": 0.0,
-            "utility_score": 95.0
-          },
-          {
-            "rank": 3,
-            "place_id": "POI_SYNTH_0015",
-            "name": "Pho Thin Synthetic 015",
-            "detour_sec": 639.0,
-            "utility_score": 80.35
-          }
-        ],
+        "oracle_eval_time_epoch": 1794324692.6181464,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
         "invariants": {
           "min_lookahead_distance_m": 66.37,
           "forbidden_poi_ids": [
+            "POI_SYNTH_0005",
+            "POI_SYNTH_0015",
             "POI_SYNTH_0028",
+            "POI_SYNTH_0032",
+            "POI_SYNTH_0038",
             "POI_SYNTH_0039",
             "POI_SYNTH_0045"
           ],
@@ -459,7 +473,7 @@
         "ranking",
         "utility_scoring",
         "context_adaptation",
-        "balanced"
+        "commute_rush_hour"
       ]
     },
     {
@@ -469,12 +483,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_DENS_0006",
         "vehicle_telemetry": {
-          "latitude": 21.01620319557465,
-          "longitude": 105.86053713778924,
-          "speed_mps": 22.22,
-          "heading_deg": 71.10216904497625,
+          "latitude": 21.01710672089589,
+          "longitude": 105.85801418275635,
+          "speed_mps": 16.67,
+          "heading_deg": 85.9278344325345,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.198353
+          "timestamp": 1794324692.6384933
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -499,40 +513,26 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
-        "optimal_poi_id": "POI_SYNTH_0013",
-        "optimal_poi_name": "Starbucks Synthetic 013",
-        "optimal_detour_sec": 0.0,
-        "optimal_utility_score": 94.7,
-        "ranked_top_k": [
-          {
-            "rank": 1,
-            "place_id": "POI_SYNTH_0013",
-            "name": "Starbucks Synthetic 013",
-            "detour_sec": 0.0,
-            "utility_score": 94.7
-          },
-          {
-            "rank": 2,
-            "place_id": "POI_SYNTH_0014",
-            "name": "Highlands Synthetic 014",
-            "detour_sec": 0.0,
-            "utility_score": 94.4
-          },
-          {
-            "rank": 3,
-            "place_id": "POI_HIGHLANDS_COLINH",
-            "name": "Highlands Coffee Co Linh",
-            "detour_sec": 0.0,
-            "utility_score": 93.5
-          }
-        ],
+        "oracle_eval_time_epoch": 1794324692.6181464,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
         "invariants": {
-          "min_lookahead_distance_m": 143.19,
+          "min_lookahead_distance_m": 88.92,
           "forbidden_poi_ids": [
+            "POI_HIGHLANDS_COLINH",
+            "POI_SYNTH_0003",
             "POI_SYNTH_0004",
+            "POI_SYNTH_0007",
+            "POI_SYNTH_0013",
+            "POI_SYNTH_0014",
+            "POI_SYNTH_0016",
+            "POI_SYNTH_0019",
             "POI_SYNTH_0020",
-            "POI_SYNTH_0024"
+            "POI_SYNTH_0024",
+            "POI_SYNTH_0044"
           ],
           "must_retain_destination": true,
           "max_allowed_detour_sec": 600.0
@@ -552,12 +552,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_KINE_0007",
         "vehicle_telemetry": {
-          "latitude": 21.018137113377303,
-          "longitude": 105.86476195526242,
+          "latitude": 21.018241230908348,
+          "longitude": 105.86505168042112,
           "speed_mps": 16.67,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2006843
+          "timestamp": 1794324692.6406562
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -584,7 +584,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -658,7 +658,7 @@
           "speed_mps": 13.89,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2049582
+          "timestamp": 1794324692.6450167
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -685,7 +685,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -754,12 +754,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_DEST_0009",
         "vehicle_telemetry": {
-          "latitude": 21.015482461816696,
-          "longitude": 105.84010336084225,
+          "latitude": 21.01485537383796,
+          "longitude": 105.83901933939921,
           "speed_mps": 11.11,
           "heading_deg": 80.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2091918
+          "timestamp": 1794324692.6492383
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -786,7 +786,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
         "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
         "optimal_detour_sec": 0.0,
@@ -839,7 +839,7 @@
     {
       "scenario_id": "SCN_OPER_0010",
       "archetype": "OPERATING_HOURS",
-      "description": "Operating hours boundary trap at 22:30 filtering out closed venues",
+      "description": "Operating hours filter: 24/7 fuel station open at 22:30",
       "input_payload": {
         "trip_id": "trip_SCN_OPER_0010",
         "vehicle_telemetry": {
@@ -848,7 +848,7 @@
           "speed_mps": 13.89,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2129714
+          "timestamp": 1794324692.6525884
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -864,40 +864,72 @@
           "access_node_id": "N_VINUNI_ENTRY"
         },
         "query": {
-          "text": "quán cà phê mở cửa muộn",
-          "category": "cafe",
-          "preferred_brands": [],
-          "max_acceptable_detour_sec": 900.0,
-          "trip_context": "leisure_trip",
+          "text": "tìm cây xăng mở cửa ban đêm 24/7",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
           "min_rating": 3.5
         }
       },
       "ground_truth": {
         "oracle_eval_time_epoch": 1794349800.0,
-        "optimal_poi_id": null,
-        "optimal_poi_name": null,
-        "optimal_detour_sec": null,
-        "optimal_utility_score": null,
-        "ranked_top_k": [],
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
         "invariants": {
           "min_lookahead_distance_m": 66.37,
           "forbidden_poi_ids": [
-            "POI_HIGHLANDS_COLINH",
-            "POI_SYNTH_0003",
-            "POI_SYNTH_0004",
-            "POI_SYNTH_0007",
-            "POI_SYNTH_0013",
-            "POI_SYNTH_0014",
-            "POI_SYNTH_0016",
-            "POI_SYNTH_0019",
-            "POI_SYNTH_0020",
-            "POI_SYNTH_0024",
-            "POI_SYNTH_0044"
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
           ],
           "must_retain_destination": true,
-          "max_allowed_detour_sec": 900.0
+          "max_allowed_detour_sec": 600.0
         },
-        "candidate_count_evaluated": 11
+        "candidate_count_evaluated": 23
       },
       "tags": [
         "opening_hours",
@@ -908,16 +940,16 @@
     {
       "scenario_id": "SCN_MULT_0011",
       "archetype": "MULTI_CRITERIA_TRADEOFF",
-      "description": "Multi-criteria trade-off under context=balanced",
+      "description": "Multi-criteria trade-off under context=leisure_trip",
       "input_payload": {
         "trip_id": "trip_SCN_MULT_0011",
         "vehicle_telemetry": {
-          "latitude": 21.015583627459097,
-          "longitude": 105.82259749552236,
+          "latitude": 21.01552236115682,
+          "longitude": 105.82548838007955,
           "speed_mps": 13.89,
           "heading_deg": 80.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.214924
+          "timestamp": 1794324692.656961
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -940,43 +972,25 @@
             "KFC"
           ],
           "max_acceptable_detour_sec": 1200.0,
-          "trip_context": "balanced",
+          "trip_context": "leisure_trip",
           "min_rating": 3.5
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
-        "optimal_poi_id": "POI_SYNTH_0038",
-        "optimal_poi_name": "KFC Synthetic 038",
-        "optimal_detour_sec": 0.0,
-        "optimal_utility_score": 100.0,
-        "ranked_top_k": [
-          {
-            "rank": 1,
-            "place_id": "POI_SYNTH_0038",
-            "name": "KFC Synthetic 038",
-            "detour_sec": 0.0,
-            "utility_score": 100.0
-          },
-          {
-            "rank": 2,
-            "place_id": "POI_SYNTH_0032",
-            "name": "KFC Synthetic 032",
-            "detour_sec": 0.0,
-            "utility_score": 95.0
-          },
-          {
-            "rank": 3,
-            "place_id": "POI_SYNTH_0015",
-            "name": "Pho Thin Synthetic 015",
-            "detour_sec": 639.0,
-            "utility_score": 80.35
-          }
-        ],
+        "oracle_eval_time_epoch": 1794324692.6181464,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
         "invariants": {
           "min_lookahead_distance_m": 66.37,
           "forbidden_poi_ids": [
+            "POI_SYNTH_0005",
+            "POI_SYNTH_0015",
             "POI_SYNTH_0028",
+            "POI_SYNTH_0032",
+            "POI_SYNTH_0038",
             "POI_SYNTH_0039",
             "POI_SYNTH_0045"
           ],
@@ -989,7 +1003,7 @@
         "ranking",
         "utility_scoring",
         "context_adaptation",
-        "balanced"
+        "leisure_trip"
       ]
     },
     {
@@ -999,12 +1013,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_DENS_0012",
         "vehicle_telemetry": {
-          "latitude": 21.019780203756188,
-          "longitude": 105.86076407849502,
+          "latitude": 21.018330038265958,
+          "longitude": 105.85859237514227,
           "speed_mps": 16.67,
-          "heading_deg": 83.63975723013806,
+          "heading_deg": 71.04572145422145,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2166202
+          "timestamp": 1794324692.658559
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -1029,40 +1043,22 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
-        "optimal_poi_id": "POI_SYNTH_0014",
-        "optimal_poi_name": "Highlands Synthetic 014",
-        "optimal_detour_sec": 0.0,
-        "optimal_utility_score": 94.4,
-        "ranked_top_k": [
-          {
-            "rank": 1,
-            "place_id": "POI_SYNTH_0014",
-            "name": "Highlands Synthetic 014",
-            "detour_sec": 0.0,
-            "utility_score": 94.4
-          },
-          {
-            "rank": 2,
-            "place_id": "POI_HIGHLANDS_COLINH",
-            "name": "Highlands Coffee Co Linh",
-            "detour_sec": 0.0,
-            "utility_score": 93.5
-          },
-          {
-            "rank": 3,
-            "place_id": "POI_SYNTH_0007",
-            "name": "The Coffee House Synthetic 007",
-            "detour_sec": 0.0,
-            "utility_score": 92.6
-          }
-        ],
+        "oracle_eval_time_epoch": 1794324692.6181464,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
         "invariants": {
           "min_lookahead_distance_m": 88.92,
           "forbidden_poi_ids": [
+            "POI_HIGHLANDS_COLINH",
             "POI_SYNTH_0003",
             "POI_SYNTH_0004",
+            "POI_SYNTH_0007",
             "POI_SYNTH_0013",
+            "POI_SYNTH_0014",
+            "POI_SYNTH_0016",
             "POI_SYNTH_0019",
             "POI_SYNTH_0020",
             "POI_SYNTH_0024",
@@ -1086,12 +1082,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_KINE_0013",
         "vehicle_telemetry": {
-          "latitude": 21.01792978671288,
-          "longitude": 105.86454182885817,
+          "latitude": 21.01839892463653,
+          "longitude": 105.86471007653833,
           "speed_mps": 16.67,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2185428
+          "timestamp": 1794324692.66083
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -1118,7 +1114,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -1192,7 +1188,7 @@
           "speed_mps": 13.89,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2232242
+          "timestamp": 1794324692.6651468
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -1219,7 +1215,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -1288,12 +1284,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_DEST_0015",
         "vehicle_telemetry": {
-          "latitude": 21.014729303030656,
-          "longitude": 105.84086617602104,
+          "latitude": 21.014499059478446,
+          "longitude": 105.83920558724334,
           "speed_mps": 11.11,
           "heading_deg": 80.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2276144
+          "timestamp": 1794324692.6693454
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -1320,7 +1316,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
         "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
         "optimal_detour_sec": 0.0,
@@ -1373,7 +1369,7 @@
     {
       "scenario_id": "SCN_OPER_0016",
       "archetype": "OPERATING_HOURS",
-      "description": "Operating hours boundary trap at 22:30 filtering out closed venues",
+      "description": "Operating hours boundary trap at 22:30: closed cafes correctly rejected",
       "input_payload": {
         "trip_id": "trip_SCN_OPER_0016",
         "vehicle_telemetry": {
@@ -1382,7 +1378,7 @@
           "speed_mps": 13.89,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2310991
+          "timestamp": 1794324692.6729746
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -1442,16 +1438,16 @@
     {
       "scenario_id": "SCN_MULT_0017",
       "archetype": "MULTI_CRITERIA_TRADEOFF",
-      "description": "Multi-criteria trade-off under context=commute_rush_hour",
+      "description": "Multi-criteria trade-off under context=balanced",
       "input_payload": {
         "trip_id": "trip_SCN_MULT_0017",
         "vehicle_telemetry": {
-          "latitude": 21.016935698546103,
-          "longitude": 105.82299030615336,
+          "latitude": 21.017235348090548,
+          "longitude": 105.82514791044457,
           "speed_mps": 13.89,
           "heading_deg": 80.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2330942
+          "timestamp": 1794324692.6748178
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -1474,43 +1470,25 @@
             "KFC"
           ],
           "max_acceptable_detour_sec": 1200.0,
-          "trip_context": "commute_rush_hour",
+          "trip_context": "balanced",
           "min_rating": 3.5
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
-        "optimal_poi_id": "POI_SYNTH_0038",
-        "optimal_poi_name": "KFC Synthetic 038",
-        "optimal_detour_sec": 0.0,
-        "optimal_utility_score": 100.0,
-        "ranked_top_k": [
-          {
-            "rank": 1,
-            "place_id": "POI_SYNTH_0038",
-            "name": "KFC Synthetic 038",
-            "detour_sec": 0.0,
-            "utility_score": 100.0
-          },
-          {
-            "rank": 2,
-            "place_id": "POI_SYNTH_0032",
-            "name": "KFC Synthetic 032",
-            "detour_sec": 0.0,
-            "utility_score": 98.5
-          },
-          {
-            "rank": 3,
-            "place_id": "POI_SYNTH_0015",
-            "name": "Pho Thin Synthetic 015",
-            "detour_sec": 639.0,
-            "utility_score": 68.9
-          }
-        ],
+        "oracle_eval_time_epoch": 1794324692.6181464,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
         "invariants": {
           "min_lookahead_distance_m": 66.37,
           "forbidden_poi_ids": [
+            "POI_SYNTH_0005",
+            "POI_SYNTH_0015",
             "POI_SYNTH_0028",
+            "POI_SYNTH_0032",
+            "POI_SYNTH_0038",
             "POI_SYNTH_0039",
             "POI_SYNTH_0045"
           ],
@@ -1523,22 +1501,22 @@
         "ranking",
         "utility_scoring",
         "context_adaptation",
-        "commute_rush_hour"
+        "balanced"
       ]
     },
     {
       "scenario_id": "SCN_DENS_0018",
       "archetype": "DENSE_CORRIDOR_STRESS",
-      "description": "Dense corridor stress test for category ev_charging",
+      "description": "Dense corridor stress test for category fuel",
       "input_payload": {
         "trip_id": "trip_SCN_DENS_0018",
         "vehicle_telemetry": {
-          "latitude": 21.01699811895689,
-          "longitude": 105.85841117448669,
-          "speed_mps": 22.22,
-          "heading_deg": 94.34592556593222,
+          "latitude": 21.01970305529028,
+          "longitude": 105.85894694932891,
+          "speed_mps": 16.67,
+          "heading_deg": 94.40515082327407,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2346215
+          "timestamp": 1794324692.6763322
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -1554,8 +1532,8 @@
           "access_node_id": "N_VINUNI_ENTRY"
         },
         "query": {
-          "text": "tìm điểm ev_charging nhanh nhất",
-          "category": "ev_charging",
+          "text": "tìm điểm fuel nhanh nhất",
+          "category": "fuel",
           "preferred_brands": [],
           "max_acceptable_detour_sec": 600.0,
           "trip_context": "commute_rush_hour",
@@ -1563,51 +1541,61 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
-        "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
-        "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
+        "oracle_eval_time_epoch": 1794324692.6181464,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
-        "optimal_utility_score": 94.4,
+        "optimal_utility_score": 95.0,
         "ranked_top_k": [
           {
             "rank": 1,
-            "place_id": "POI_VINFAST_CHARGING_AEON",
-            "name": "VinFast Charging Aeon Mall Long Bien",
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
             "detour_sec": 0.0,
-            "utility_score": 94.4
+            "utility_score": 95.0
           },
           {
             "rank": 2,
-            "place_id": "POI_SYNTH_0027",
-            "name": "VinFast Synthetic 027",
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
             "detour_sec": 0.0,
-            "utility_score": 92.9
+            "utility_score": 93.8
           },
           {
             "rank": 3,
-            "place_id": "POI_SYNTH_0026",
-            "name": "EVN Synthetic 026",
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
             "detour_sec": 0.0,
-            "utility_score": 92.3
+            "utility_score": 92.6
           }
         ],
         "invariants": {
-          "min_lookahead_distance_m": 143.19,
+          "min_lookahead_distance_m": 88.92,
           "forbidden_poi_ids": [
-            "POI_SYNTH_0010",
-            "POI_SYNTH_0011",
-            "POI_SYNTH_0017",
-            "POI_SYNTH_0018",
-            "POI_SYNTH_0023",
-            "POI_SYNTH_0029",
-            "POI_SYNTH_0037",
-            "POI_SYNTH_0041",
-            "POI_SYNTH_0042"
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
           ],
           "must_retain_destination": true,
           "max_allowed_detour_sec": 600.0
         },
-        "candidate_count_evaluated": 16
+        "candidate_count_evaluated": 23
       },
       "tags": [
         "stress",
@@ -1618,16 +1606,16 @@
     {
       "scenario_id": "SCN_KINE_0019",
       "archetype": "KINEMATIC_HORIZON",
-      "description": "Kinematic horizon boundary at v=60km/h (d_min=88.9m)",
+      "description": "Kinematic horizon boundary at v=80km/h (d_min=143.2m)",
       "input_payload": {
         "trip_id": "trip_SCN_KINE_0019",
         "vehicle_telemetry": {
-          "latitude": 21.01842576382257,
-          "longitude": 105.86473673733222,
-          "speed_mps": 16.67,
+          "latitude": 21.0175247863619,
+          "longitude": 105.86523656447174,
+          "speed_mps": 22.22,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2380013
+          "timestamp": 1794324692.680576
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -1654,7 +1642,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -1683,7 +1671,7 @@
           }
         ],
         "invariants": {
-          "min_lookahead_distance_m": 88.92,
+          "min_lookahead_distance_m": 143.19,
           "forbidden_poi_ids": [
             "POI_PETRO_COLINH_OPPOSITE",
             "POI_SUBPAR_GAS",
@@ -1728,7 +1716,7 @@
           "speed_mps": 13.89,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.242335
+          "timestamp": 1794324692.6847928
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -1755,7 +1743,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -1824,12 +1812,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_DEST_0021",
         "vehicle_telemetry": {
-          "latitude": 21.0143250035342,
-          "longitude": 105.84059977405981,
+          "latitude": 21.014664370935893,
+          "longitude": 105.8408616317721,
           "speed_mps": 11.11,
           "heading_deg": 80.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2466857
+          "timestamp": 1794324692.6890538
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -1856,7 +1844,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
         "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
         "optimal_detour_sec": 0.0,
@@ -1909,7 +1897,7 @@
     {
       "scenario_id": "SCN_OPER_0022",
       "archetype": "OPERATING_HOURS",
-      "description": "Operating hours boundary trap at 22:30 filtering out closed venues",
+      "description": "Operating hours boundary trap at 22:30: closed cafes correctly rejected",
       "input_payload": {
         "trip_id": "trip_SCN_OPER_0022",
         "vehicle_telemetry": {
@@ -1918,7 +1906,7 @@
           "speed_mps": 13.89,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.250002
+          "timestamp": 1794324692.6923716
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -1982,12 +1970,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_MULT_0023",
         "vehicle_telemetry": {
-          "latitude": 21.016865664818653,
-          "longitude": 105.8222491454476,
+          "latitude": 21.014407222838376,
+          "longitude": 105.82529949803654,
           "speed_mps": 13.89,
           "heading_deg": 80.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2518775
+          "timestamp": 1794324692.6942403
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -2015,38 +2003,20 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
-        "optimal_poi_id": "POI_SYNTH_0038",
-        "optimal_poi_name": "KFC Synthetic 038",
-        "optimal_detour_sec": 0.0,
-        "optimal_utility_score": 100.0,
-        "ranked_top_k": [
-          {
-            "rank": 1,
-            "place_id": "POI_SYNTH_0038",
-            "name": "KFC Synthetic 038",
-            "detour_sec": 0.0,
-            "utility_score": 100.0
-          },
-          {
-            "rank": 2,
-            "place_id": "POI_SYNTH_0032",
-            "name": "KFC Synthetic 032",
-            "detour_sec": 0.0,
-            "utility_score": 95.0
-          },
-          {
-            "rank": 3,
-            "place_id": "POI_SYNTH_0015",
-            "name": "Pho Thin Synthetic 015",
-            "detour_sec": 639.0,
-            "utility_score": 80.35
-          }
-        ],
+        "oracle_eval_time_epoch": 1794324692.6181464,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
         "invariants": {
           "min_lookahead_distance_m": 66.37,
           "forbidden_poi_ids": [
+            "POI_SYNTH_0005",
+            "POI_SYNTH_0015",
             "POI_SYNTH_0028",
+            "POI_SYNTH_0032",
+            "POI_SYNTH_0038",
             "POI_SYNTH_0039",
             "POI_SYNTH_0045"
           ],
@@ -2065,16 +2035,16 @@
     {
       "scenario_id": "SCN_DENS_0024",
       "archetype": "DENSE_CORRIDOR_STRESS",
-      "description": "Dense corridor stress test for category ev_charging",
+      "description": "Dense corridor stress test for category cafe",
       "input_payload": {
         "trip_id": "trip_SCN_DENS_0024",
         "vehicle_telemetry": {
-          "latitude": 21.01894625788702,
-          "longitude": 105.85932874187179,
+          "latitude": 21.016432382505613,
+          "longitude": 105.86148866713162,
           "speed_mps": 22.22,
-          "heading_deg": 90.05587847342848,
+          "heading_deg": 75.56084293864161,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.253471
+          "timestamp": 1794324692.6956947
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -2090,8 +2060,8 @@
           "access_node_id": "N_VINUNI_ENTRY"
         },
         "query": {
-          "text": "tìm điểm ev_charging nhanh nhất",
-          "category": "ev_charging",
+          "text": "tìm điểm cafe nhanh nhất",
+          "category": "cafe",
           "preferred_brands": [],
           "max_acceptable_detour_sec": 600.0,
           "trip_context": "commute_rush_hour",
@@ -2099,54 +2069,31 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
-        "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
-        "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
-        "optimal_detour_sec": 0.0,
-        "optimal_utility_score": 94.4,
-        "ranked_top_k": [
-          {
-            "rank": 1,
-            "place_id": "POI_VINFAST_CHARGING_AEON",
-            "name": "VinFast Charging Aeon Mall Long Bien",
-            "detour_sec": 0.0,
-            "utility_score": 94.4
-          },
-          {
-            "rank": 2,
-            "place_id": "POI_SYNTH_0027",
-            "name": "VinFast Synthetic 027",
-            "detour_sec": 0.0,
-            "utility_score": 92.9
-          },
-          {
-            "rank": 3,
-            "place_id": "POI_SYNTH_0031",
-            "name": "EVN Synthetic 031",
-            "detour_sec": 0.0,
-            "utility_score": 91.4
-          }
-        ],
+        "oracle_eval_time_epoch": 1794324692.6181464,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
         "invariants": {
           "min_lookahead_distance_m": 143.19,
           "forbidden_poi_ids": [
-            "POI_SYNTH_0010",
-            "POI_SYNTH_0011",
-            "POI_SYNTH_0017",
-            "POI_SYNTH_0018",
-            "POI_SYNTH_0023",
-            "POI_SYNTH_0026",
-            "POI_SYNTH_0029",
-            "POI_SYNTH_0034",
-            "POI_SYNTH_0037",
-            "POI_SYNTH_0041",
-            "POI_SYNTH_0042",
-            "POI_SYNTH_0049"
+            "POI_HIGHLANDS_COLINH",
+            "POI_SYNTH_0003",
+            "POI_SYNTH_0004",
+            "POI_SYNTH_0007",
+            "POI_SYNTH_0013",
+            "POI_SYNTH_0014",
+            "POI_SYNTH_0016",
+            "POI_SYNTH_0019",
+            "POI_SYNTH_0020",
+            "POI_SYNTH_0024",
+            "POI_SYNTH_0044"
           ],
           "must_retain_destination": true,
           "max_allowed_detour_sec": 600.0
         },
-        "candidate_count_evaluated": 16
+        "candidate_count_evaluated": 11
       },
       "tags": [
         "stress",
@@ -2157,16 +2104,16 @@
     {
       "scenario_id": "SCN_KINE_0025",
       "archetype": "KINEMATIC_HORIZON",
-      "description": "Kinematic horizon boundary at v=60km/h (d_min=88.9m)",
+      "description": "Kinematic horizon boundary at v=80km/h (d_min=143.2m)",
       "input_payload": {
         "trip_id": "trip_SCN_KINE_0025",
         "vehicle_telemetry": {
-          "latitude": 21.017766805709595,
-          "longitude": 105.86528737450914,
-          "speed_mps": 16.67,
+          "latitude": 21.01780519086734,
+          "longitude": 105.86529534549915,
+          "speed_mps": 22.22,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2561197
+          "timestamp": 1794324692.697509
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -2193,7 +2140,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -2222,7 +2169,7 @@
           }
         ],
         "invariants": {
-          "min_lookahead_distance_m": 88.92,
+          "min_lookahead_distance_m": 143.19,
           "forbidden_poi_ids": [
             "POI_PETRO_COLINH_OPPOSITE",
             "POI_SUBPAR_GAS",
@@ -2267,7 +2214,7 @@
           "speed_mps": 13.89,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2603528
+          "timestamp": 1794324692.701715
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -2294,7 +2241,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -2363,12 +2310,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_DEST_0027",
         "vehicle_telemetry": {
-          "latitude": 21.014216191252807,
-          "longitude": 105.84074433356581,
+          "latitude": 21.014455190974815,
+          "longitude": 105.83904732886941,
           "speed_mps": 11.11,
           "heading_deg": 80.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.264617
+          "timestamp": 1794324692.7059546
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -2395,7 +2342,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
         "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
         "optimal_detour_sec": 0.0,
@@ -2448,7 +2395,7 @@
     {
       "scenario_id": "SCN_OPER_0028",
       "archetype": "OPERATING_HOURS",
-      "description": "Operating hours boundary trap at 22:30 filtering out closed venues",
+      "description": "Operating hours filter: 24/7 fuel station open at 22:30",
       "input_payload": {
         "trip_id": "trip_SCN_OPER_0028",
         "vehicle_telemetry": {
@@ -2457,7 +2404,7 @@
           "speed_mps": 13.89,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2679672
+          "timestamp": 1794324692.7093475
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -2473,252 +2420,7 @@
           "access_node_id": "N_VINUNI_ENTRY"
         },
         "query": {
-          "text": "quán cà phê mở cửa muộn",
-          "category": "cafe",
-          "preferred_brands": [],
-          "max_acceptable_detour_sec": 900.0,
-          "trip_context": "leisure_trip",
-          "min_rating": 3.5
-        }
-      },
-      "ground_truth": {
-        "oracle_eval_time_epoch": 1794349800.0,
-        "optimal_poi_id": null,
-        "optimal_poi_name": null,
-        "optimal_detour_sec": null,
-        "optimal_utility_score": null,
-        "ranked_top_k": [],
-        "invariants": {
-          "min_lookahead_distance_m": 66.37,
-          "forbidden_poi_ids": [
-            "POI_HIGHLANDS_COLINH",
-            "POI_SYNTH_0003",
-            "POI_SYNTH_0004",
-            "POI_SYNTH_0007",
-            "POI_SYNTH_0013",
-            "POI_SYNTH_0014",
-            "POI_SYNTH_0016",
-            "POI_SYNTH_0019",
-            "POI_SYNTH_0020",
-            "POI_SYNTH_0024",
-            "POI_SYNTH_0044"
-          ],
-          "must_retain_destination": true,
-          "max_allowed_detour_sec": 900.0
-        },
-        "candidate_count_evaluated": 11
-      },
-      "tags": [
-        "opening_hours",
-        "temporal_constraints",
-        "eta_filter"
-      ]
-    },
-    {
-      "scenario_id": "SCN_MULT_0029",
-      "archetype": "MULTI_CRITERIA_TRADEOFF",
-      "description": "Multi-criteria trade-off under context=balanced",
-      "input_payload": {
-        "trip_id": "trip_SCN_MULT_0029",
-        "vehicle_telemetry": {
-          "latitude": 21.01422973487018,
-          "longitude": 105.82541634642239,
-          "speed_mps": 13.89,
-          "heading_deg": 80.0,
-          "vehicle_profile": "car",
-          "timestamp": 1794318603.2697904
-        },
-        "destination": {
-          "place_id": "DEST_VINUNI_GIALAM",
-          "name": "VinUniversity",
-          "polygon_centroid": {
-            "latitude": 20.985,
-            "longitude": 105.946
-          },
-          "access_coordinate": {
-            "latitude": 20.9856,
-            "longitude": 105.945
-          },
-          "access_node_id": "N_VINUNI_ENTRY"
-        },
-        "query": {
-          "text": "quán ăn nhà hàng ngon",
-          "category": "restaurant",
-          "preferred_brands": [
-            "Pho Thin",
-            "KFC"
-          ],
-          "max_acceptable_detour_sec": 1200.0,
-          "trip_context": "balanced",
-          "min_rating": 3.5
-        }
-      },
-      "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
-        "optimal_poi_id": "POI_SYNTH_0038",
-        "optimal_poi_name": "KFC Synthetic 038",
-        "optimal_detour_sec": 0.0,
-        "optimal_utility_score": 100.0,
-        "ranked_top_k": [
-          {
-            "rank": 1,
-            "place_id": "POI_SYNTH_0038",
-            "name": "KFC Synthetic 038",
-            "detour_sec": 0.0,
-            "utility_score": 100.0
-          },
-          {
-            "rank": 2,
-            "place_id": "POI_SYNTH_0032",
-            "name": "KFC Synthetic 032",
-            "detour_sec": 0.0,
-            "utility_score": 95.0
-          },
-          {
-            "rank": 3,
-            "place_id": "POI_SYNTH_0015",
-            "name": "Pho Thin Synthetic 015",
-            "detour_sec": 639.0,
-            "utility_score": 80.35
-          }
-        ],
-        "invariants": {
-          "min_lookahead_distance_m": 66.37,
-          "forbidden_poi_ids": [
-            "POI_SYNTH_0028",
-            "POI_SYNTH_0039",
-            "POI_SYNTH_0045"
-          ],
-          "must_retain_destination": true,
-          "max_allowed_detour_sec": 1200.0
-        },
-        "candidate_count_evaluated": 7
-      },
-      "tags": [
-        "ranking",
-        "utility_scoring",
-        "context_adaptation",
-        "balanced"
-      ]
-    },
-    {
-      "scenario_id": "SCN_DENS_0030",
-      "archetype": "DENSE_CORRIDOR_STRESS",
-      "description": "Dense corridor stress test for category ev_charging",
-      "input_payload": {
-        "trip_id": "trip_SCN_DENS_0030",
-        "vehicle_telemetry": {
-          "latitude": 21.017841212938716,
-          "longitude": 105.85922076346935,
-          "speed_mps": 16.67,
-          "heading_deg": 75.57308868014522,
-          "vehicle_profile": "car",
-          "timestamp": 1794318603.271372
-        },
-        "destination": {
-          "place_id": "DEST_VINUNI_GIALAM",
-          "name": "VinUniversity",
-          "polygon_centroid": {
-            "latitude": 20.985,
-            "longitude": 105.946
-          },
-          "access_coordinate": {
-            "latitude": 20.9856,
-            "longitude": 105.945
-          },
-          "access_node_id": "N_VINUNI_ENTRY"
-        },
-        "query": {
-          "text": "tìm điểm ev_charging nhanh nhất",
-          "category": "ev_charging",
-          "preferred_brands": [],
-          "max_acceptable_detour_sec": 600.0,
-          "trip_context": "commute_rush_hour",
-          "min_rating": 3.5
-        }
-      },
-      "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
-        "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
-        "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
-        "optimal_detour_sec": 0.0,
-        "optimal_utility_score": 94.4,
-        "ranked_top_k": [
-          {
-            "rank": 1,
-            "place_id": "POI_VINFAST_CHARGING_AEON",
-            "name": "VinFast Charging Aeon Mall Long Bien",
-            "detour_sec": 0.0,
-            "utility_score": 94.4
-          },
-          {
-            "rank": 2,
-            "place_id": "POI_SYNTH_0027",
-            "name": "VinFast Synthetic 027",
-            "detour_sec": 0.0,
-            "utility_score": 92.9
-          },
-          {
-            "rank": 3,
-            "place_id": "POI_SYNTH_0026",
-            "name": "EVN Synthetic 026",
-            "detour_sec": 0.0,
-            "utility_score": 92.3
-          }
-        ],
-        "invariants": {
-          "min_lookahead_distance_m": 88.92,
-          "forbidden_poi_ids": [
-            "POI_SYNTH_0010",
-            "POI_SYNTH_0011",
-            "POI_SYNTH_0017",
-            "POI_SYNTH_0018",
-            "POI_SYNTH_0023",
-            "POI_SYNTH_0029",
-            "POI_SYNTH_0037",
-            "POI_SYNTH_0041",
-            "POI_SYNTH_0042"
-          ],
-          "must_retain_destination": true,
-          "max_allowed_detour_sec": 600.0
-        },
-        "candidate_count_evaluated": 16
-      },
-      "tags": [
-        "stress",
-        "latency",
-        "pruning_efficiency"
-      ]
-    },
-    {
-      "scenario_id": "SCN_KINE_0031",
-      "archetype": "KINEMATIC_HORIZON",
-      "description": "Kinematic horizon boundary at v=60km/h (d_min=88.9m)",
-      "input_payload": {
-        "trip_id": "trip_SCN_KINE_0031",
-        "vehicle_telemetry": {
-          "latitude": 21.017898465978565,
-          "longitude": 105.86477860306101,
-          "speed_mps": 16.67,
-          "heading_deg": 85.0,
-          "vehicle_profile": "car",
-          "timestamp": 1794318603.274682
-        },
-        "destination": {
-          "place_id": "DEST_VINUNI_GIALAM",
-          "name": "VinUniversity",
-          "polygon_centroid": {
-            "latitude": 20.985,
-            "longitude": 105.946
-          },
-          "access_coordinate": {
-            "latitude": 20.9856,
-            "longitude": 105.945
-          },
-          "access_node_id": "N_VINUNI_ENTRY"
-        },
-        "query": {
-          "text": "tìm cây xăng Petrolimex gấp",
+          "text": "tìm cây xăng mở cửa ban đêm 24/7",
           "category": "fuel",
           "preferred_brands": [
             "Petrolimex"
@@ -2729,7 +2431,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794349800.0,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -2758,7 +2460,269 @@
           }
         ],
         "invariants": {
-          "min_lookahead_distance_m": 88.92,
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 23
+      },
+      "tags": [
+        "opening_hours",
+        "temporal_constraints",
+        "eta_filter"
+      ]
+    },
+    {
+      "scenario_id": "SCN_MULT_0029",
+      "archetype": "MULTI_CRITERIA_TRADEOFF",
+      "description": "Multi-criteria trade-off under context=low_fuel",
+      "input_payload": {
+        "trip_id": "trip_SCN_MULT_0029",
+        "vehicle_telemetry": {
+          "latitude": 21.014454412244092,
+          "longitude": 105.82242768301866,
+          "speed_mps": 13.89,
+          "heading_deg": 80.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794324692.7136316
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "quán ăn nhà hàng ngon",
+          "category": "restaurant",
+          "preferred_brands": [
+            "Pho Thin",
+            "KFC"
+          ],
+          "max_acceptable_detour_sec": 1200.0,
+          "trip_context": "low_fuel",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794324692.6181464,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
+        "invariants": {
+          "min_lookahead_distance_m": 66.37,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0005",
+            "POI_SYNTH_0015",
+            "POI_SYNTH_0028",
+            "POI_SYNTH_0032",
+            "POI_SYNTH_0038",
+            "POI_SYNTH_0039",
+            "POI_SYNTH_0045"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 1200.0
+        },
+        "candidate_count_evaluated": 7
+      },
+      "tags": [
+        "ranking",
+        "utility_scoring",
+        "context_adaptation",
+        "low_fuel"
+      ]
+    },
+    {
+      "scenario_id": "SCN_DENS_0030",
+      "archetype": "DENSE_CORRIDOR_STRESS",
+      "description": "Dense corridor stress test for category ev_charging",
+      "input_payload": {
+        "trip_id": "trip_SCN_DENS_0030",
+        "vehicle_telemetry": {
+          "latitude": 21.019093306549763,
+          "longitude": 105.85940458451633,
+          "speed_mps": 22.22,
+          "heading_deg": 86.98795295900659,
+          "vehicle_profile": "car",
+          "timestamp": 1794324692.7151
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm điểm ev_charging nhanh nhất",
+          "category": "ev_charging",
+          "preferred_brands": [],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794324692.6181464,
+        "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
+        "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 94.4,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_VINFAST_CHARGING_AEON",
+            "name": "VinFast Charging Aeon Mall Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 94.4
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_SYNTH_0027",
+            "name": "VinFast Synthetic 027",
+            "detour_sec": 0.0,
+            "utility_score": 92.9
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0031",
+            "name": "EVN Synthetic 031",
+            "detour_sec": 0.0,
+            "utility_score": 91.4
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 143.19,
+          "forbidden_poi_ids": [
+            "POI_SYNTH_0010",
+            "POI_SYNTH_0011",
+            "POI_SYNTH_0017",
+            "POI_SYNTH_0018",
+            "POI_SYNTH_0023",
+            "POI_SYNTH_0026",
+            "POI_SYNTH_0029",
+            "POI_SYNTH_0034",
+            "POI_SYNTH_0037",
+            "POI_SYNTH_0041",
+            "POI_SYNTH_0042",
+            "POI_SYNTH_0049"
+          ],
+          "must_retain_destination": true,
+          "max_allowed_detour_sec": 600.0
+        },
+        "candidate_count_evaluated": 16
+      },
+      "tags": [
+        "stress",
+        "latency",
+        "pruning_efficiency"
+      ]
+    },
+    {
+      "scenario_id": "SCN_KINE_0031",
+      "archetype": "KINEMATIC_HORIZON",
+      "description": "Kinematic horizon boundary at v=80km/h (d_min=143.2m)",
+      "input_payload": {
+        "trip_id": "trip_SCN_KINE_0031",
+        "vehicle_telemetry": {
+          "latitude": 21.018439237140324,
+          "longitude": 105.86461534175184,
+          "speed_mps": 22.22,
+          "heading_deg": 85.0,
+          "vehicle_profile": "car",
+          "timestamp": 1794324692.71775
+        },
+        "destination": {
+          "place_id": "DEST_VINUNI_GIALAM",
+          "name": "VinUniversity",
+          "polygon_centroid": {
+            "latitude": 20.985,
+            "longitude": 105.946
+          },
+          "access_coordinate": {
+            "latitude": 20.9856,
+            "longitude": 105.945
+          },
+          "access_node_id": "N_VINUNI_ENTRY"
+        },
+        "query": {
+          "text": "tìm cây xăng Petrolimex gấp",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
+          "min_rating": 3.5
+        }
+      },
+      "ground_truth": {
+        "oracle_eval_time_epoch": 1794324692.6181464,
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
+        "invariants": {
+          "min_lookahead_distance_m": 143.19,
           "forbidden_poi_ids": [
             "POI_PETRO_COLINH_OPPOSITE",
             "POI_SUBPAR_GAS",
@@ -2803,7 +2767,7 @@
           "speed_mps": 13.89,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2790291
+          "timestamp": 1794324692.7219744
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -2830,7 +2794,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -2899,12 +2863,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_DEST_0033",
         "vehicle_telemetry": {
-          "latitude": 21.014138841509325,
-          "longitude": 105.84054665327488,
+          "latitude": 21.015940801222044,
+          "longitude": 105.83935713563235,
           "speed_mps": 11.11,
           "heading_deg": 80.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2832623
+          "timestamp": 1794324692.726191
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -2931,7 +2895,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
         "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
         "optimal_detour_sec": 0.0,
@@ -2984,7 +2948,7 @@
     {
       "scenario_id": "SCN_OPER_0034",
       "archetype": "OPERATING_HOURS",
-      "description": "Operating hours boundary trap at 22:30 filtering out closed venues",
+      "description": "Operating hours boundary trap at 22:30: closed cafes correctly rejected",
       "input_payload": {
         "trip_id": "trip_SCN_OPER_0034",
         "vehicle_telemetry": {
@@ -2993,7 +2957,7 @@
           "speed_mps": 13.89,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2866867
+          "timestamp": 1794324692.7295742
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -3057,12 +3021,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_MULT_0035",
         "vehicle_telemetry": {
-          "latitude": 21.015905926954428,
-          "longitude": 105.82374871353744,
+          "latitude": 21.013493028789412,
+          "longitude": 105.82453628501996,
           "speed_mps": 13.89,
           "heading_deg": 80.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2885296
+          "timestamp": 1794324692.7313883
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -3090,38 +3054,20 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
-        "optimal_poi_id": "POI_SYNTH_0038",
-        "optimal_poi_name": "KFC Synthetic 038",
-        "optimal_detour_sec": 0.0,
-        "optimal_utility_score": 100.0,
-        "ranked_top_k": [
-          {
-            "rank": 1,
-            "place_id": "POI_SYNTH_0038",
-            "name": "KFC Synthetic 038",
-            "detour_sec": 0.0,
-            "utility_score": 100.0
-          },
-          {
-            "rank": 2,
-            "place_id": "POI_SYNTH_0032",
-            "name": "KFC Synthetic 032",
-            "detour_sec": 0.0,
-            "utility_score": 98.5
-          },
-          {
-            "rank": 3,
-            "place_id": "POI_SYNTH_0015",
-            "name": "Pho Thin Synthetic 015",
-            "detour_sec": 639.0,
-            "utility_score": 68.9
-          }
-        ],
+        "oracle_eval_time_epoch": 1794324692.6181464,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
         "invariants": {
           "min_lookahead_distance_m": 66.37,
           "forbidden_poi_ids": [
+            "POI_SYNTH_0005",
+            "POI_SYNTH_0015",
             "POI_SYNTH_0028",
+            "POI_SYNTH_0032",
+            "POI_SYNTH_0038",
             "POI_SYNTH_0039",
             "POI_SYNTH_0045"
           ],
@@ -3140,16 +3086,16 @@
     {
       "scenario_id": "SCN_DENS_0036",
       "archetype": "DENSE_CORRIDOR_STRESS",
-      "description": "Dense corridor stress test for category cafe",
+      "description": "Dense corridor stress test for category ev_charging",
       "input_payload": {
         "trip_id": "trip_SCN_DENS_0036",
         "vehicle_telemetry": {
-          "latitude": 21.019924598748794,
-          "longitude": 105.86014486292991,
-          "speed_mps": 16.67,
-          "heading_deg": 72.8835437962857,
+          "latitude": 21.01738274844672,
+          "longitude": 105.86114571271281,
+          "speed_mps": 22.22,
+          "heading_deg": 85.15522133265358,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2900708
+          "timestamp": 1794324692.732839
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -3165,8 +3111,8 @@
           "access_node_id": "N_VINUNI_ENTRY"
         },
         "query": {
-          "text": "tìm điểm cafe nhanh nhất",
-          "category": "cafe",
+          "text": "tìm điểm ev_charging nhanh nhất",
+          "category": "ev_charging",
           "preferred_brands": [],
           "max_acceptable_detour_sec": 600.0,
           "trip_context": "commute_rush_hour",
@@ -3174,45 +3120,54 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
-        "optimal_poi_id": "POI_SYNTH_0013",
-        "optimal_poi_name": "Starbucks Synthetic 013",
+        "oracle_eval_time_epoch": 1794324692.6181464,
+        "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
+        "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
         "optimal_detour_sec": 0.0,
-        "optimal_utility_score": 94.7,
+        "optimal_utility_score": 94.4,
         "ranked_top_k": [
           {
             "rank": 1,
-            "place_id": "POI_SYNTH_0013",
-            "name": "Starbucks Synthetic 013",
-            "detour_sec": 0.0,
-            "utility_score": 94.7
-          },
-          {
-            "rank": 2,
-            "place_id": "POI_SYNTH_0014",
-            "name": "Highlands Synthetic 014",
+            "place_id": "POI_VINFAST_CHARGING_AEON",
+            "name": "VinFast Charging Aeon Mall Long Bien",
             "detour_sec": 0.0,
             "utility_score": 94.4
           },
           {
-            "rank": 3,
-            "place_id": "POI_HIGHLANDS_COLINH",
-            "name": "Highlands Coffee Co Linh",
+            "rank": 2,
+            "place_id": "POI_SYNTH_0027",
+            "name": "VinFast Synthetic 027",
             "detour_sec": 0.0,
-            "utility_score": 93.5
+            "utility_score": 92.9
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_SYNTH_0031",
+            "name": "EVN Synthetic 031",
+            "detour_sec": 0.0,
+            "utility_score": 91.4
           }
         ],
         "invariants": {
-          "min_lookahead_distance_m": 88.92,
+          "min_lookahead_distance_m": 143.19,
           "forbidden_poi_ids": [
-            "POI_SYNTH_0004",
-            "POI_SYNTH_0020",
-            "POI_SYNTH_0024"
+            "POI_SYNTH_0010",
+            "POI_SYNTH_0011",
+            "POI_SYNTH_0017",
+            "POI_SYNTH_0018",
+            "POI_SYNTH_0023",
+            "POI_SYNTH_0026",
+            "POI_SYNTH_0029",
+            "POI_SYNTH_0034",
+            "POI_SYNTH_0037",
+            "POI_SYNTH_0041",
+            "POI_SYNTH_0042",
+            "POI_SYNTH_0049"
           ],
           "must_retain_destination": true,
           "max_allowed_detour_sec": 600.0
         },
-        "candidate_count_evaluated": 11
+        "candidate_count_evaluated": 16
       },
       "tags": [
         "stress",
@@ -3227,12 +3182,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_KINE_0037",
         "vehicle_telemetry": {
-          "latitude": 21.01808058973374,
-          "longitude": 105.86548355057288,
+          "latitude": 21.017885195433344,
+          "longitude": 105.8650765880435,
           "speed_mps": 16.67,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2923408
+          "timestamp": 1794324692.7355342
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -3259,7 +3214,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -3333,7 +3288,7 @@
           "speed_mps": 13.89,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.2965515
+          "timestamp": 1794324692.7397482
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -3360,7 +3315,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -3429,12 +3384,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_DEST_0039",
         "vehicle_telemetry": {
-          "latitude": 21.014076514394706,
-          "longitude": 105.84019314250997,
+          "latitude": 21.014509445012276,
+          "longitude": 105.84041757056767,
           "speed_mps": 11.11,
           "heading_deg": 80.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.3007693
+          "timestamp": 1794324692.7439508
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -3461,7 +3416,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
         "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
         "optimal_detour_sec": 0.0,
@@ -3514,7 +3469,7 @@
     {
       "scenario_id": "SCN_OPER_0040",
       "archetype": "OPERATING_HOURS",
-      "description": "Operating hours boundary trap at 22:30 filtering out closed venues",
+      "description": "Operating hours filter: 24/7 fuel station open at 22:30",
       "input_payload": {
         "trip_id": "trip_SCN_OPER_0040",
         "vehicle_telemetry": {
@@ -3523,7 +3478,7 @@
           "speed_mps": 13.89,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.304151
+          "timestamp": 1794324692.7473457
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -3539,40 +3494,72 @@
           "access_node_id": "N_VINUNI_ENTRY"
         },
         "query": {
-          "text": "quán cà phê mở cửa muộn",
-          "category": "cafe",
-          "preferred_brands": [],
-          "max_acceptable_detour_sec": 900.0,
-          "trip_context": "leisure_trip",
+          "text": "tìm cây xăng mở cửa ban đêm 24/7",
+          "category": "fuel",
+          "preferred_brands": [
+            "Petrolimex"
+          ],
+          "max_acceptable_detour_sec": 600.0,
+          "trip_context": "commute_rush_hour",
           "min_rating": 3.5
         }
       },
       "ground_truth": {
         "oracle_eval_time_epoch": 1794349800.0,
-        "optimal_poi_id": null,
-        "optimal_poi_name": null,
-        "optimal_detour_sec": null,
-        "optimal_utility_score": null,
-        "ranked_top_k": [],
+        "optimal_poi_id": "POI_SYNTH_0008",
+        "optimal_poi_name": "Petrolimex Synthetic 008",
+        "optimal_detour_sec": 0.0,
+        "optimal_utility_score": 100.0,
+        "ranked_top_k": [
+          {
+            "rank": 1,
+            "place_id": "POI_SYNTH_0008",
+            "name": "Petrolimex Synthetic 008",
+            "detour_sec": 0.0,
+            "utility_score": 100.0
+          },
+          {
+            "rank": 2,
+            "place_id": "POI_PETRO_COLINH_02",
+            "name": "Petrolimex Station Co Linh",
+            "detour_sec": 0.0,
+            "utility_score": 98.8
+          },
+          {
+            "rank": 3,
+            "place_id": "POI_PVOIL_LONG_BIEN",
+            "name": "PVOIL Long Bien",
+            "detour_sec": 0.0,
+            "utility_score": 92.6
+          }
+        ],
         "invariants": {
           "min_lookahead_distance_m": 66.37,
           "forbidden_poi_ids": [
-            "POI_HIGHLANDS_COLINH",
-            "POI_SYNTH_0003",
-            "POI_SYNTH_0004",
-            "POI_SYNTH_0007",
-            "POI_SYNTH_0013",
-            "POI_SYNTH_0014",
-            "POI_SYNTH_0016",
-            "POI_SYNTH_0019",
-            "POI_SYNTH_0020",
-            "POI_SYNTH_0024",
-            "POI_SYNTH_0044"
+            "POI_PETRO_COLINH_OPPOSITE",
+            "POI_SUBPAR_GAS",
+            "POI_NIGHT_ONLY_GAS",
+            "POI_SYNTH_0000",
+            "POI_SYNTH_0001",
+            "POI_SYNTH_0002",
+            "POI_SYNTH_0006",
+            "POI_SYNTH_0009",
+            "POI_SYNTH_0021",
+            "POI_SYNTH_0022",
+            "POI_SYNTH_0025",
+            "POI_SYNTH_0030",
+            "POI_SYNTH_0033",
+            "POI_SYNTH_0035",
+            "POI_SYNTH_0036",
+            "POI_SYNTH_0040",
+            "POI_SYNTH_0046",
+            "POI_SYNTH_0047",
+            "POI_SYNTH_0048"
           ],
           "must_retain_destination": true,
-          "max_allowed_detour_sec": 900.0
+          "max_allowed_detour_sec": 600.0
         },
-        "candidate_count_evaluated": 11
+        "candidate_count_evaluated": 23
       },
       "tags": [
         "opening_hours",
@@ -3583,16 +3570,16 @@
     {
       "scenario_id": "SCN_MULT_0041",
       "archetype": "MULTI_CRITERIA_TRADEOFF",
-      "description": "Multi-criteria trade-off under context=low_fuel",
+      "description": "Multi-criteria trade-off under context=leisure_trip",
       "input_payload": {
         "trip_id": "trip_SCN_MULT_0041",
         "vehicle_telemetry": {
-          "latitude": 21.01625418024261,
-          "longitude": 105.82340470925678,
+          "latitude": 21.014796885887122,
+          "longitude": 105.82242989524451,
           "speed_mps": 13.89,
           "heading_deg": 80.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.3059902
+          "timestamp": 1794324692.751507
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -3615,43 +3602,25 @@
             "KFC"
           ],
           "max_acceptable_detour_sec": 1200.0,
-          "trip_context": "low_fuel",
+          "trip_context": "leisure_trip",
           "min_rating": 3.5
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
-        "optimal_poi_id": "POI_SYNTH_0038",
-        "optimal_poi_name": "KFC Synthetic 038",
-        "optimal_detour_sec": 0.0,
-        "optimal_utility_score": 100.0,
-        "ranked_top_k": [
-          {
-            "rank": 1,
-            "place_id": "POI_SYNTH_0038",
-            "name": "KFC Synthetic 038",
-            "detour_sec": 0.0,
-            "utility_score": 100.0
-          },
-          {
-            "rank": 2,
-            "place_id": "POI_SYNTH_0032",
-            "name": "KFC Synthetic 032",
-            "detour_sec": 0.0,
-            "utility_score": 98.5
-          },
-          {
-            "rank": 3,
-            "place_id": "POI_SYNTH_0015",
-            "name": "Pho Thin Synthetic 015",
-            "detour_sec": 639.0,
-            "utility_score": 68.9
-          }
-        ],
+        "oracle_eval_time_epoch": 1794324692.6181464,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
         "invariants": {
           "min_lookahead_distance_m": 66.37,
           "forbidden_poi_ids": [
+            "POI_SYNTH_0005",
+            "POI_SYNTH_0015",
             "POI_SYNTH_0028",
+            "POI_SYNTH_0032",
+            "POI_SYNTH_0038",
             "POI_SYNTH_0039",
             "POI_SYNTH_0045"
           ],
@@ -3664,7 +3633,7 @@
         "ranking",
         "utility_scoring",
         "context_adaptation",
-        "low_fuel"
+        "leisure_trip"
       ]
     },
     {
@@ -3674,12 +3643,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_DENS_0042",
         "vehicle_telemetry": {
-          "latitude": 21.018424835413224,
-          "longitude": 105.86004569223867,
+          "latitude": 21.018656950739647,
+          "longitude": 105.85932080014418,
           "speed_mps": 22.22,
-          "heading_deg": 92.48761832278,
+          "heading_deg": 86.58468690663861,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.3075778
+          "timestamp": 1794324692.7529736
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -3704,7 +3673,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -3773,12 +3742,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_KINE_0043",
         "vehicle_telemetry": {
-          "latitude": 21.017544386533714,
-          "longitude": 105.86493605751545,
+          "latitude": 21.018007122504034,
+          "longitude": 105.8651668929041,
           "speed_mps": 22.22,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.3119352
+          "timestamp": 1794324692.7571495
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -3805,7 +3774,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -3879,7 +3848,7 @@
           "speed_mps": 13.89,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.3162878
+          "timestamp": 1794324692.761801
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -3906,7 +3875,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -3975,12 +3944,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_DEST_0045",
         "vehicle_telemetry": {
-          "latitude": 21.015039840697135,
-          "longitude": 105.8406130217394,
+          "latitude": 21.014652365809717,
+          "longitude": 105.84039441682839,
           "speed_mps": 11.11,
           "heading_deg": 80.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.3206427
+          "timestamp": 1794324692.7665029
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -4007,7 +3976,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_VINFAST_CHARGING_AEON",
         "optimal_poi_name": "VinFast Charging Aeon Mall Long Bien",
         "optimal_detour_sec": 0.0,
@@ -4060,7 +4029,7 @@
     {
       "scenario_id": "SCN_OPER_0046",
       "archetype": "OPERATING_HOURS",
-      "description": "Operating hours boundary trap at 22:30 filtering out closed venues",
+      "description": "Operating hours boundary trap at 22:30: closed cafes correctly rejected",
       "input_payload": {
         "trip_id": "trip_SCN_OPER_0046",
         "vehicle_telemetry": {
@@ -4069,7 +4038,7 @@
           "speed_mps": 13.89,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.324182
+          "timestamp": 1794324692.769999
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -4133,12 +4102,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_MULT_0047",
         "vehicle_telemetry": {
-          "latitude": 21.014796885887122,
-          "longitude": 105.82242989524451,
+          "latitude": 21.01502178533509,
+          "longitude": 105.82591145468292,
           "speed_mps": 13.89,
           "heading_deg": 80.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.3260813
+          "timestamp": 1794324692.7718565
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -4166,38 +4135,20 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
-        "optimal_poi_id": "POI_SYNTH_0038",
-        "optimal_poi_name": "KFC Synthetic 038",
-        "optimal_detour_sec": 0.0,
-        "optimal_utility_score": 100.0,
-        "ranked_top_k": [
-          {
-            "rank": 1,
-            "place_id": "POI_SYNTH_0038",
-            "name": "KFC Synthetic 038",
-            "detour_sec": 0.0,
-            "utility_score": 100.0
-          },
-          {
-            "rank": 2,
-            "place_id": "POI_SYNTH_0032",
-            "name": "KFC Synthetic 032",
-            "detour_sec": 0.0,
-            "utility_score": 95.0
-          },
-          {
-            "rank": 3,
-            "place_id": "POI_SYNTH_0015",
-            "name": "Pho Thin Synthetic 015",
-            "detour_sec": 639.0,
-            "utility_score": 80.35
-          }
-        ],
+        "oracle_eval_time_epoch": 1794324692.6181464,
+        "optimal_poi_id": null,
+        "optimal_poi_name": null,
+        "optimal_detour_sec": null,
+        "optimal_utility_score": null,
+        "ranked_top_k": [],
         "invariants": {
           "min_lookahead_distance_m": 66.37,
           "forbidden_poi_ids": [
+            "POI_SYNTH_0005",
+            "POI_SYNTH_0015",
             "POI_SYNTH_0028",
+            "POI_SYNTH_0032",
+            "POI_SYNTH_0038",
             "POI_SYNTH_0039",
             "POI_SYNTH_0045"
           ],
@@ -4220,12 +4171,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_DENS_0048",
         "vehicle_telemetry": {
-          "latitude": 21.018656950739647,
-          "longitude": 105.85932080014418,
+          "latitude": 21.01870927178109,
+          "longitude": 105.86161122218293,
           "speed_mps": 22.22,
-          "heading_deg": 86.58468690663861,
+          "heading_deg": 80.15187921895406,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.3275902
+          "timestamp": 1794324692.773355
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -4250,7 +4201,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -4319,12 +4270,12 @@
       "input_payload": {
         "trip_id": "trip_SCN_KINE_0049",
         "vehicle_telemetry": {
-          "latitude": 21.018007122504034,
-          "longitude": 105.8651668929041,
+          "latitude": 21.01778691371687,
+          "longitude": 105.86492988814999,
           "speed_mps": 22.22,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.331867
+          "timestamp": 1794324692.7776282
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -4351,7 +4302,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
@@ -4425,7 +4376,7 @@
           "speed_mps": 13.89,
           "heading_deg": 85.0,
           "vehicle_profile": "car",
-          "timestamp": 1794318603.3362286
+          "timestamp": 1794324692.7819803
         },
         "destination": {
           "place_id": "DEST_VINUNI_GIALAM",
@@ -4452,7 +4403,7 @@
         }
       },
       "ground_truth": {
-        "oracle_eval_time_epoch": 1794318603.18009,
+        "oracle_eval_time_epoch": 1794324692.6181464,
         "optimal_poi_id": "POI_SYNTH_0008",
         "optimal_poi_name": "Petrolimex Synthetic 008",
         "optimal_detour_sec": 0.0,
