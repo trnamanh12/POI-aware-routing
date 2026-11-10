@@ -37,6 +37,7 @@ class NavigationPlan(BaseModel):
     total_distance_meters: float
     terminal_destination_intact: bool = True
     legs: List[RouteLeg]
+    baseline_polyline: Optional[str] = None
 
 
 class SelectedPOI(BaseModel):
@@ -49,9 +50,24 @@ class SelectedPOI(BaseModel):
     utility_score: Optional[float] = None
 
 
+class CandidateSummary(BaseModel):
+    place_id: str
+    name: str
+    category: str
+    brand: Optional[str] = None
+    rating: float
+    detour_seconds: float
+    utility_score: float
+    access_entry: Coordinate
+    is_selected: bool = False
+    disqualified_reason: Optional[str] = None
+
+
 class RecommendPOIResponse(BaseModel):
     trip_id: str
     status: str = Field(..., description="SUCCESS | NO_CANDIDATE_FOUND | ERROR")
     selected_poi: Optional[SelectedPOI] = None
     navigation_plan: Optional[NavigationPlan] = None
     text_notification: str
+    baseline_polyline: Optional[str] = None
+    candidate_summaries: List[CandidateSummary] = Field(default_factory=list)

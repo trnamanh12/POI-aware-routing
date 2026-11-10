@@ -1,7 +1,10 @@
 from __future__ import annotations
 import time
 from typing import Dict, Any, Optional
+import os
+import logging
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -12,6 +15,8 @@ from models.session import TripState, TripSession
 from data.sample_hanoi_network import create_hanoi_network
 from services.recommendation_service import RecommendationService
 from services.state_machine import TripStateMachine
+
+logger = logging.getLogger(__name__)
 
 
 app = FastAPI(
@@ -33,13 +38,153 @@ router, poi_database, default_destination = create_hanoi_network()
 recommendation_service = RecommendationService(router=router, poi_database=poi_database)
 state_machine = TripStateMachine(router=router)
 
+_osm_data = None
+_osm_recommender = None
+
+
+def get_osm_resources():
+    global _osm_data, _osm_recommender
+    if _osm_data is None:
+        from services.osm_pbf_loader import OSMPBFLoader
+        osm_router, osm_pois, bbox = OSMPBFLoader.load_corridor()
+        osm_router.build_expanded_graph()
+        _osm_data = (osm_router, osm_pois, bbox)
+        _osm_recommender = RecommendationService(
+            router=osm_router,
+            poi_database=osm_pois,
+            h3_resolution=8,
+            k_rings=3
+        )
+    return _osm_data[0], _osm_data[1], _osm_recommender
+
 
 @app.get("/")
 def read_root():
     return {
         "system": "Dynamic In-Route POI Recommendation & Multi-Leg Navigation",
         "status": "OPERATIONAL",
-        "destination_integrity_enforced": True
+        "destination_integrity_enforced": True,
+        "visualizer_url": "/map"
+    }
+
+
+@app.get("/map", response_class=HTMLResponse)
+def get_map_visualizer():
+    """
+    Renders the interactive Leaflet-based Web Map Visualizer for in-cabin testing.
+    """
+    html_file = os.path.join(os.path.dirname(__file__), "web", "index.html")
+    if os.path.exists(html_file):
+        with open(html_file, "r", encoding="utf-8") as f:
+            return HTMLResponse(content=f.read())
+    return HTMLResponse("<h3>Visualizer template not found.</h3>", status_code=404)
+
+
+@app.get("/api/v1/map/network")
+def get_map_network(network_type: str = "sample"):
+    """
+    Returns graph edges, candidate POIs, destination, and vehicle starting telemetry.
+    Supports 'sample' (Hanoi Co Linh test corridor) and 'osm' (Real OSM PBF).
+    """
+    if network_type == "osm":
+        try:
+            osm_router, osm_pois, _ = get_osm_resources()
+            edges_payload = []
+            for e_id, e in list(osm_router.edges.items())[:600]:
+                u = osm_router.nodes[e.from_node].coordinate
+                v = osm_router.nodes[e.to_node].coordinate
+                edges_payload.append({
+                    "edge_id": e_id,
+                    "from_node": e.from_node,
+                    "to_node": e.to_node,
+                    "distance_m": round(e.distance_m, 1),
+                    "bearing_deg": round(e.bearing_deg, 1),
+                    "is_median_divided": e.is_median_divided,
+                    "polyline": [
+                        {"latitude": u.latitude, "longitude": u.longitude},
+                        {"latitude": v.latitude, "longitude": v.longitude}
+                    ]
+                })
+
+            pois_payload = [
+                {
+                    "place_id": p.place_id,
+                    "name": p.name,
+                    "category": p.category.value,
+                    "brand": p.brand,
+                    "rating": p.rating,
+                    "access_entry": {"latitude": p.access_entry.latitude, "longitude": p.access_entry.longitude}
+                }
+                for p in osm_pois
+            ]
+
+            return {
+                "network_type": "osm",
+                "edges": edges_payload,
+                "pois": pois_payload,
+                "destination": {
+                    "place_id": "DEST_OCEANPARK_MAIN",
+                    "name": "Đại đô thị Vinhomes Ocean Park 1",
+                    "access_coordinate": {"latitude": 20.98560, "longitude": 105.94500}
+                },
+                "default_telemetry": {
+                    "latitude": 21.01800,
+                    "longitude": 105.86000,
+                    "speed_mps": 16.67,
+                    "heading_deg": 85.0
+                }
+            }
+        except Exception as e:
+            logger.warning(f"Failed to load OSM network, falling back to sample: {e}")
+
+    # Default: Sample Hanoi corridor
+    edges_payload = []
+    for e_id, e in router.edges.items():
+        u = router.nodes[e.from_node].coordinate
+        v = router.nodes[e.to_node].coordinate
+        edges_payload.append({
+            "edge_id": e_id,
+            "from_node": e.from_node,
+            "to_node": e.to_node,
+            "distance_m": round(e.distance_m, 1),
+            "bearing_deg": round(e.bearing_deg, 1),
+            "is_median_divided": e.is_median_divided,
+            "polyline": [
+                {"latitude": u.latitude, "longitude": u.longitude},
+                {"latitude": v.latitude, "longitude": v.longitude}
+            ]
+        })
+
+    pois_payload = [
+        {
+            "place_id": p.place_id,
+            "name": p.name,
+            "category": p.category.value,
+            "brand": p.brand,
+            "rating": p.rating,
+            "access_entry": {"latitude": p.access_entry.latitude, "longitude": p.access_entry.longitude}
+        }
+        for p in poi_database
+    ]
+
+    return {
+        "network_type": "sample",
+        "edges": edges_payload,
+        "pois": pois_payload,
+        "destination": {
+            "place_id": default_destination.place_id,
+            "name": default_destination.name,
+            "access_coordinate": {
+                "latitude": default_destination.access_coordinate.latitude,
+                "longitude": default_destination.access_coordinate.longitude
+            }
+        },
+        "default_telemetry": {
+            "latitude": 21.01234,
+            "longitude": 105.82115,
+            "speed_mps": 16.67,
+            "heading_deg": 80.0
+        }
     }
 
 
@@ -50,11 +195,17 @@ def recommend_poi(request: RecommendPOIRequest):
     two-leg detour costing with turn penalties, and multi-criteria utility ranking.
     Maintains destination integrity.
     """
-    response = recommendation_service.recommend(request)
+    if "OSM" in request.trip_id.upper():
+        _, current_pois, active_rec = get_osm_resources()
+    else:
+        current_pois = poi_database
+        active_rec = recommendation_service
+
+    response = active_rec.recommend(request)
 
     # Initialize trip session in state machine
     if response.status == "SUCCESS" and response.selected_poi and response.navigation_plan:
-        active_poi = next((p for p in poi_database if p.place_id == response.selected_poi.place_id), None)
+        active_poi = next((p for p in current_pois if p.place_id == response.selected_poi.place_id), None)
         state_machine.get_or_create_session(
             trip_id=request.trip_id,
             destination=request.destination,
@@ -62,6 +213,8 @@ def recommend_poi(request: RecommendPOIRequest):
             waypoint=active_poi,
             diversion_coord=request.vehicle_telemetry.coordinate
         )
+
+    return response
 
     return response
 

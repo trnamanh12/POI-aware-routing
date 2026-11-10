@@ -136,3 +136,21 @@ def test_api_websocket_stream(client):
         msg = websocket.receive_json()
         assert msg["trip_id"] == trip_id
         assert msg["terminal_destination_intact"] is True
+
+
+def test_map_visualizer_endpoint(client):
+    res = client.get("/map")
+    assert res.status_code == 200
+    assert "leaflet" in res.text.lower()
+    assert "HỆ THỐNG ĐIỀU HƯỚNG & GỢI Ý ĐIỂM DỪNG THỜI GIAN THỰC" in res.text
+
+
+def test_map_network_endpoint(client):
+    res = client.get("/api/v1/map/network?network_type=sample")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["network_type"] == "sample"
+    assert len(data["edges"]) > 0
+    assert len(data["pois"]) > 0
+    assert data["destination"]["name"] == "VinUniversity"
+

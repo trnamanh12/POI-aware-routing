@@ -11,7 +11,8 @@ from models.route import (
     NavigationPlan,
     RouteLeg,
     LegType,
-    RouteTarget
+    RouteTarget,
+    CandidateSummary
 )
 from services.query_parser import TextQueryParser
 from services.gemini_parser import GeminiQueryParser
@@ -154,12 +155,14 @@ class RecommendationService:
         # 7. Construct multi-leg navigation plan with strictly preserved destination
         total_duration = best.leg1.duration_sec + best.leg2.duration_sec
         total_distance = best.leg1.distance_meters + best.leg2.distance_meters
+        baseline_polyline_str = self.router._encode_edge_polyline(base_edge_ids)
 
         plan = NavigationPlan(
             total_duration_sec=round(total_duration, 1),
             total_distance_meters=round(total_distance, 1),
             terminal_destination_intact=True,
-            legs=[best.leg1, best.leg2]
+            legs=[best.leg1, best.leg2],
+            baseline_polyline=baseline_polyline_str
         )
 
         # Verify Terminal Invariant: final leg target must equal Destination name and coordinate
@@ -183,10 +186,47 @@ class RecommendationService:
             f"Điểm đến cuối cùng vẫn là {dest.name}."
         )
 
+        # Candidate Summaries for visual testing and explanation
+        candidate_summaries: List[CandidateSummary] = []
+        for rank_idx, ev in enumerate(ranked):
+            candidate_summaries.append(
+                CandidateSummary(
+                    place_id=ev.poi.place_id,
+                    name=ev.poi.name,
+                    category=ev.poi.category.value,
+                    brand=ev.poi.brand,
+                    rating=ev.poi.rating,
+                    detour_seconds=round(ev.detour_seconds, 1),
+                    utility_score=round(ev.utility_score, 1),
+                    access_entry=ev.poi.access_entry,
+                    is_selected=(rank_idx == 0)
+                )
+            )
+
+        kinematic_ids = {p.place_id for p in kinematic_candidates}
+        for p in category_candidates:
+            if p.place_id not in kinematic_ids:
+                candidate_summaries.append(
+                    CandidateSummary(
+                        place_id=p.place_id,
+                        name=p.name,
+                        category=p.category.value,
+                        brand=p.brand,
+                        rating=p.rating,
+                        detour_seconds=-1.0,
+                        utility_score=0.0,
+                        access_entry=p.access_entry,
+                        is_selected=False,
+                        disqualified_reason="Vi phạm giới hạn động học Kinematic (Quá gần điểm phanh an toàn hoặc nằm phía sau lưng xe)"
+                    )
+                )
+
         return RecommendPOIResponse(
             trip_id=trip_id,
             status="SUCCESS",
             selected_poi=selected,
             navigation_plan=plan,
-            text_notification=notification_text
+            text_notification=notification_text,
+            baseline_polyline=baseline_polyline_str,
+            candidate_summaries=candidate_summaries
         )
