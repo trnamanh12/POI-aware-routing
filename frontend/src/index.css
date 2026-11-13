@@ -47,6 +47,7 @@
     --font-sans: 'Geist Variable', sans-serif;
   }
   :root {
+    color-scheme: dark;
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
     --card: oklch(1 0 0);
@@ -180,4 +181,90 @@
 ::-webkit-scrollbar-thumb {
   background: #27272a;
   border-radius: 3px;
+}
+
+/* Modern Web Guidance: Visually Hidden Utility */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link:focus-visible {
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  z-index: 9999;
+  background-color: #06b6d4;
+  color: #09090b;
+  font-weight: 700;
+  font-size: 0.875rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  box-shadow: 0 10px 25px -5px rgba(6, 182, 212, 0.5);
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* Automotive Cockpit Voice Wave Animation */
+@keyframes voice-wave {
+  0%, 100% {
+    transform: scaleY(0.25);
+    opacity: 0.5;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.animate-voice-wave-1 {
+  animation: voice-wave 0.8s ease-in-out infinite;
+}
+.animate-voice-wave-2 {
+  animation: voice-wave 1.1s ease-in-out infinite 0.15s;
+}
+.animate-voice-wave-3 {
+  animation: voice-wave 0.7s ease-in-out infinite 0.3s;
+}
+.animate-voice-wave-4 {
+  animation: voice-wave 1.3s ease-in-out infinite 0.1s;
+}
+.animate-voice-wave-5 {
+  animation: voice-wave 0.9s ease-in-out infinite 0.25s;
+}
+
+@keyframes radar-beacon {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.animate-radar-beacon {
+  animation: radar-beacon 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-geofence,
+  .animate-radar-beacon,
+  .animate-voice-wave-1,
+  .animate-voice-wave-2,
+  .animate-voice-wave-3,
+  .animate-voice-wave-4,
+  .animate-voice-wave-5 {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
