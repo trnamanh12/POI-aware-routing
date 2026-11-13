@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Download,
   MapPin,
   Pause,
@@ -7,6 +8,7 @@ import {
   RefreshCw,
   RotateCcw,
   ShieldCheck,
+  Trash2,
 } from 'lucide-react';
 import { AcousticVoiceAssistant } from '@/components/cockpit/AcousticVoiceAssistant';
 import { CockpitHeader } from '@/components/cockpit/CockpitHeader';
@@ -424,6 +426,30 @@ export function App() {
       }
     };
   }, []);
+
+  // Global Keyboard Shortcuts: [Space] Drive/Pause, [R] Reset Trip
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const activeEl = document.activeElement;
+      const isInputFocused =
+        activeEl?.tagName === 'INPUT' ||
+        activeEl?.tagName === 'TEXTAREA' ||
+        activeEl?.tagName === 'SELECT';
+
+      if (!isInputFocused) {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          handleToggleDrive();
+        } else if (e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          handleResetTrip();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isDriving, activePath.length]);
 
   const handleToggleDrive = () => {
     if (activePath.length < 2) return;
@@ -856,12 +882,12 @@ export function App() {
                     {isDriving ? (
                       <>
                         <Pause className="mr-1.5 h-4 w-4" />
-                        TẠM DỪNG (PAUSE)
+                        TẠM DỪNG [Space]
                       </>
                     ) : (
                       <>
                         <Play className="mr-1.5 h-4 w-4 fill-current" />
-                        {pathIndex > 0 ? 'TIẾP TỤC LÁI XE (RESUME)' : 'BẮT ĐẦU LÁI XE (DRIVE)'}
+                        {pathIndex > 0 ? 'TIẾP TỤC LÁI XE [Space]' : 'BẮT ĐẦU LÁI XE [Space]'}
                       </>
                     )}
                   </Button>
@@ -871,8 +897,9 @@ export function App() {
                     variant="outline"
                     size="icon-lg"
                     onClick={handleResetTrip}
-                    className="h-10 w-10 border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
-                    title="Đặt lại về vị trí S"
+                    className="h-10 w-10 border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700 font-mono text-xs"
+                    title="Đặt lại về vị trí S [R]"
+                    aria-label="Đặt lại về vị trí xuất phát S (Phím R)"
                   >
                     <RotateCcw className="h-4 w-4" />
                   </Button>
@@ -966,13 +993,22 @@ export function App() {
             />
 
             {stopSkippedBanner && (
-            <div className="absolute top-4 left-1/2 z-30 -translate-x-1/2 animate-pulse rounded-xl border border-rose-400/60 bg-rose-600/95 px-5 py-2.5 text-center shadow-2xl backdrop-blur-md">
-              <div className="text-xs font-extrabold uppercase tracking-wider text-white">
-                Stop Skipped
+              <div
+                role="alert"
+                aria-live="assertive"
+                className="absolute top-4 left-1/2 z-40 -translate-x-1/2 flex items-center gap-3 rounded-2xl border border-rose-500/70 bg-gradient-to-r from-rose-950/95 via-rose-900/95 to-zinc-950/95 px-5 py-3 text-left shadow-2xl backdrop-blur-xl ring-2 ring-rose-500/40"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-600/30 text-rose-300">
+                  <AlertTriangle className="h-5 w-5 text-rose-400 animate-pulse" aria-hidden="true" />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-xs font-black uppercase tracking-wider text-rose-200">
+                    Cảnh Báo: Bỏ Qua Trạm Dừng (T-11 / T-12 Zero U-Turn Reroute)
+                  </span>
+                  <span className="text-[11px] font-medium text-rose-100">{stopSkippedBanner}</span>
+                </div>
               </div>
-              <div className="text-[11px] font-medium text-rose-100">{stopSkippedBanner}</div>
-            </div>
-          )}
+            )}
 
           <RecommendationCard
             selectedPoi={
@@ -1018,41 +1054,69 @@ export function App() {
             <Card className="gap-2.5 border-emerald-500/30 bg-zinc-900/50 py-3 ring-emerald-500/20">
               <CardHeader className="flex flex-row items-center justify-between px-3.5 pb-0">
                 <CardTitle className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-400">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>Thẩm Định Test Case</span>
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Thẩm Định Test Case & Invariants</span>
                 </CardTitle>
                 <Badge className="bg-emerald-500/20 font-mono text-[10px] font-bold text-emerald-300">
                   {hasBackendSession ? backendTripState : 'READY'}
                 </Badge>
               </CardHeader>
 
-              <CardContent className="space-y-1.5 px-3.5 text-xs">
-                <div className="flex justify-between gap-2">
-                  <span className="text-zinc-400">Xuất phát (S):</span>
-                  <span className="max-w-[190px] truncate font-medium text-zinc-200">
-                    {startCoord.name}
-                  </span>
+              <CardContent className="space-y-2 px-3.5 text-xs">
+                <div className="space-y-1.5">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-zinc-400">Xuất phát (S):</span>
+                    <span className="max-w-[190px] truncate font-medium text-zinc-200">
+                      {startCoord.name}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-zinc-400">Thời điểm ra lệnh (t):</span>
+                    <span className="font-mono text-cyan-300">
+                      {promptTriggeredAtSecond !== null
+                        ? `Giây thứ ${promptTriggeredAtSecond}s`
+                        : 'Chưa phát lệnh'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-zinc-400">Điểm dừng chèn vào:</span>
+                    <span className="max-w-[190px] truncate font-bold text-amber-300">
+                      {selectedPoi ? selectedPoi.name : 'Chưa chèn'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-zinc-400">Đích đến cuối (D):</span>
+                    <span className="max-w-[190px] truncate font-bold text-emerald-400">
+                      {destCoord.name}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-zinc-400">Thời điểm ra lệnh (t):</span>
-                  <span className="font-mono text-cyan-300">
-                    {promptTriggeredAtSecond !== null
-                      ? `Giây thứ ${promptTriggeredAtSecond}s`
-                      : 'Chưa phát lệnh'}
+
+                <Separator className="my-1.5 bg-zinc-800" />
+
+                {/* 4 INVARIANTS STATUS GRID */}
+                <div className="space-y-1.5 pt-0.5">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                    Trụ Cột Bất Biến (System Invariants)
                   </span>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-zinc-400">Điểm dừng chèn vào:</span>
-                  <span className="max-w-[190px] truncate font-bold text-amber-300">
-                    {selectedPoi ? selectedPoi.name : 'Chưa chèn'}
-                  </span>
-                </div>
-                <Separator className="my-1 bg-zinc-800" />
-                <div className="flex justify-between gap-2">
-                  <span className="text-zinc-400">Đích đến cuối (D):</span>
-                  <span className="max-w-[190px] truncate font-bold text-emerald-400">
-                    {destCoord.name}
-                  </span>
+                  <div className="grid grid-cols-2 gap-1.5 text-[10px]">
+                    <div className="rounded border border-emerald-500/30 bg-emerald-950/30 p-1.5">
+                      <div className="font-bold text-emerald-400">INV-1: Đích D</div>
+                      <div className="text-zinc-300">100% Bất biến</div>
+                    </div>
+                    <div className="rounded border border-emerald-500/30 bg-emerald-950/30 p-1.5">
+                      <div className="font-bold text-emerald-400">INV-2: Cổng vào</div>
+                      <div className="text-zinc-300">Snap Access Gate</div>
+                    </div>
+                    <div className="rounded border border-emerald-500/30 bg-emerald-950/30 p-1.5">
+                      <div className="font-bold text-emerald-400">INV-3: Look-ahead</div>
+                      <div className="text-zinc-300">d ≥ d_min An toàn</div>
+                    </div>
+                    <div className="rounded border border-emerald-500/30 bg-emerald-950/30 p-1.5">
+                      <div className="font-bold text-emerald-400">INV-5: Zero U-Turn</div>
+                      <div className="text-zinc-300">Cấm quay đầu ngược</div>
+                    </div>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -1061,9 +1125,9 @@ export function App() {
             <Card className="gap-2.5 border-zinc-800 bg-zinc-900/50 py-3 ring-zinc-800">
               <CardHeader className="flex flex-row items-center justify-between px-3.5 pb-0">
                 <CardTitle className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-                  Chỉ Số Tối Ưu Lộ Trình
+                  Chỉ Số Tối Ưu Lộ Trình (Utility Score)
                 </CardTitle>
-                <span className="font-mono text-xs font-bold text-blue-400">
+                <span className="font-mono text-xs font-black text-cyan-400">
                   {selectedPoi?.utility_score != null
                     ? `${selectedPoi.utility_score.toFixed(1)} / 100`
                     : '-- / 100'}
@@ -1082,7 +1146,7 @@ export function App() {
                   </div>
                   <Progress
                     value={selectedPoi?.utility_score ?? 100}
-                    className="h-1.5 bg-zinc-800 [&>[data-slot=progress-indicator]]:bg-blue-500"
+                    className="h-2 bg-zinc-800 [&>[data-slot=progress-indicator]]:bg-gradient-to-r [&>[data-slot=progress-indicator]]:from-cyan-500 [&>[data-slot=progress-indicator]]:to-emerald-500"
                   />
                 </div>
 
@@ -1097,28 +1161,47 @@ export function App() {
             <Button
               type="button"
               onClick={handleExportTestCase}
-              className="h-10 w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-xs font-bold tracking-wide text-white shadow-lg shadow-blue-600/25 hover:from-blue-500 hover:to-indigo-500"
+              className="min-h-[44px] w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 text-xs font-bold tracking-wide text-white shadow-lg shadow-blue-600/25 hover:from-blue-500 hover:to-cyan-500"
             >
-              <Download className="mr-2 h-4 w-4" />
+              <Download className="mr-2 h-4 w-4" aria-hidden="true" />
               XUẤT TEST CASE ĐÁNH GIÁ (JSON)
             </Button>
 
-            {/* LIVE EVENT LOGS */}
+            {/* LIVE EVENT LOGS WITH CLEAR BUTTON */}
             <div className="space-y-2">
-              <span className="block text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                Nhật Ký Sự Kiện Dẫn Đường (Logs)
-              </span>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  Nhật Ký Sự Kiện Dẫn Đường ({logs.length})
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => setLogs([])}
+                  className="h-6 gap-1 px-1.5 text-[10px] text-zinc-400 hover:text-zinc-200"
+                  title="Xóa nhật ký sự kiện"
+                  aria-label="Xóa danh sách nhật ký sự kiện"
+                >
+                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                  <span>Xóa</span>
+                </Button>
+              </div>
+
               <div
                 ref={logBoxRef}
                 className={`h-52 space-y-1.5 rounded-xl border border-zinc-800 bg-zinc-900/50 p-2.5 font-mono text-[10px] text-zinc-400 ${
                   isSpeedLocked ? 'overflow-hidden opacity-75' : 'overflow-y-auto'
                 }`}
               >
-                {logs.map((entry) => (
-                  <div key={entry.id}>
-                    <span className="text-zinc-500">[{entry.timestamp}]</span> {entry.message}
-                  </div>
-                ))}
+                {logs.length === 0 ? (
+                  <div className="text-center italic text-zinc-600 py-6">Chưa có sự kiện nào.</div>
+                ) : (
+                  logs.map((entry) => (
+                    <div key={entry.id} className="leading-tight">
+                      <span className="text-zinc-500">[{entry.timestamp}]</span> {entry.message}
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           </div>
