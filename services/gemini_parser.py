@@ -4,9 +4,15 @@ import logging
 from typing import List, Optional
 from pydantic import BaseModel, Field
 
+from pathlib import Path
+
 try:
-    from dotenv import load_dotenv
-    load_dotenv()
+    from dotenv import load_dotenv, find_dotenv
+    _repo_root_env = Path(__file__).resolve().parent.parent / ".env"
+    if _repo_root_env.exists():
+        load_dotenv(dotenv_path=_repo_root_env)
+    else:
+        load_dotenv(find_dotenv())
 except ImportError:
     pass
 

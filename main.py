@@ -3,6 +3,17 @@ import time
 from typing import Dict, Any, Optional
 import os
 import logging
+from pathlib import Path
+
+try:
+    from dotenv import load_dotenv, find_dotenv
+    _repo_root_env = Path(__file__).resolve().parent / ".env"
+    if _repo_root_env.exists():
+        load_dotenv(dotenv_path=_repo_root_env)
+    else:
+        load_dotenv(find_dotenv())
+except ImportError:
+    pass
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
