@@ -10,6 +10,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { CockpitHeader } from '@/components/cockpit/CockpitHeader';
+import { CockpitHUDCluster } from '@/components/cockpit/CockpitHUDCluster';
 import { QueryInputBar } from '@/components/cockpit/QueryInputBar';
 import { RecommendationCard } from '@/components/cockpit/RecommendationCard';
 import { NavigationMap } from '@/components/map/NavigationMap';
@@ -946,25 +947,37 @@ export function App() {
         </aside>
 
         {/* CENTER PANEL: LEAFLET COCKPIT MAP + FLOATING RECOMMENDATION CARD */}
-        <main className="relative h-full flex-1">
-          <NavigationMap
-            edges={edges}
-            pois={pois}
-            startCoord={startCoord}
-            destCoord={destCoord}
-            initialRoute={initialRoute}
-            leg1Route={leg1Route}
-            leg2Route={leg2Route}
-            carPosition={carPosition}
-            carHeading={carHeading}
+        <main className="relative flex h-full flex-1 flex-col overflow-hidden">
+          <CockpitHUDCluster
+            speedKmh={speedKmh}
             speedMps={speedMps}
+            headingDeg={carHeading}
+            dMinM={dMinM}
+            tripState={backendTripState}
+            terminalDestinationIntact={terminalDestinationIntact}
             progressPct={progressPct}
-            selectedPoi={selectedPoi}
-            clickPickState={clickPickState}
-            onMapClickPick={handleMapClickPick}
+            destinationName={destCoord.name}
           />
 
-          {stopSkippedBanner && (
+          <div id="cockpit-map" className="relative h-full flex-1 w-full">
+            <NavigationMap
+              edges={edges}
+              pois={pois}
+              startCoord={startCoord}
+              destCoord={destCoord}
+              initialRoute={initialRoute}
+              leg1Route={leg1Route}
+              leg2Route={leg2Route}
+              carPosition={carPosition}
+              carHeading={carHeading}
+              speedMps={speedMps}
+              progressPct={progressPct}
+              selectedPoi={selectedPoi}
+              clickPickState={clickPickState}
+              onMapClickPick={handleMapClickPick}
+            />
+
+            {stopSkippedBanner && (
             <div className="absolute top-4 left-1/2 z-30 -translate-x-1/2 animate-pulse rounded-xl border border-rose-400/60 bg-rose-600/95 px-5 py-2.5 text-center shadow-2xl backdrop-blur-md">
               <div className="text-xs font-extrabold uppercase tracking-wider text-white">
                 Stop Skipped
@@ -1007,6 +1020,7 @@ export function App() {
               }
             }}
           />
+          </div>
         </main>
 
         {/* RIGHT PANEL: INSPECTION & TEST CASE AUDIT */}
