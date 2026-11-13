@@ -44,7 +44,10 @@ interface UseTelemetryWebSocketReturn {
 }
 
 const DEFAULT_WS_BASE =
-  (import.meta.env.VITE_WS_BASE_URL as string | undefined) ?? 'ws://localhost:8000';
+  (import.meta.env.VITE_WS_BASE_URL as string | undefined) ??
+  (typeof window !== 'undefined' && window.location.hostname
+    ? `ws://${window.location.hostname}:8000`
+    : 'ws://127.0.0.1:8000');
 
 export function useTelemetryWebSocket({
   tripId,
