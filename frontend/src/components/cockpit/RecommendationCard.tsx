@@ -11,6 +11,11 @@ interface RecommendationCardProps {
   navigationPlan: NavigationPlan | null;
   textNotification: string | null;
   visible: boolean;
+  isRecommendationActive?: boolean;
+  countdownSec?: number;
+  canCancelStop?: boolean;
+  onAcceptStop?: () => void;
+  onCancelStop?: () => void;
   onDismiss: () => void;
 }
 
@@ -19,6 +24,11 @@ export function RecommendationCard({
   navigationPlan,
   textNotification,
   visible,
+  isRecommendationActive = false,
+  countdownSec,
+  canCancelStop = false,
+  onAcceptStop,
+  onCancelStop,
   onDismiss,
 }: RecommendationCardProps) {
   const utilityScore = selectedPoi?.utility_score ?? 0;
@@ -110,6 +120,42 @@ export function RecommendationCard({
                   className="h-1.5 bg-zinc-800 [&>[data-slot=progress-indicator]]:bg-emerald-500"
                 />
               </div>
+
+              {isRecommendationActive && onAcceptStop && (
+                <div className="flex items-center gap-2 pt-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={onAcceptStop}
+                    className="h-9 flex-1 bg-emerald-600 text-xs font-bold text-white hover:bg-emerald-500"
+                  >
+                    ADD STOP{typeof countdownSec === 'number' ? ` (${countdownSec}s)` : ''}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={onDismiss}
+                    className="h-9 border-zinc-700 bg-zinc-900 text-xs text-zinc-300 hover:bg-zinc-800"
+                  >
+                    Dismiss
+                  </Button>
+                </div>
+              )}
+
+              {!isRecommendationActive && canCancelStop && onCancelStop && (
+                <div className="pt-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={onCancelStop}
+                    className="h-8 w-full border-rose-500/40 bg-rose-950/30 text-xs font-semibold text-rose-300 hover:bg-rose-900/50"
+                  >
+                    Cancel Stop
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         </motion.div>

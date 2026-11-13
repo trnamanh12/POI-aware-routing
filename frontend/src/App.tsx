@@ -42,6 +42,7 @@ import type {
   SelectedPOI,
   SimRate,
   SimulationStatusLabel,
+  TelemetryWSIncoming,
 } from '@/types/telemetry';
 
 const START_PRESETS: Record<string, NamedCoordinate> = {
@@ -110,6 +111,14 @@ export function App() {
   const [selectedPoi, setSelectedPoi] = useState<SelectedPOI | null>(null);
   const [navigationPlan, setNavigationPlan] = useState<NavigationPlan | null>(null);
   const [showFloatingCard, setShowFloatingCard] = useState<boolean>(false);
+  const [recommendationActive, setRecommendationActive] = useState<boolean>(false);
+  const [recommendationCountdown, setRecommendationCountdown] = useState<number>(15);
+  const [pendingRecommendation, setPendingRecommendation] = useState<{
+    selectedPoi: SelectedPOI;
+    navigationPlan: NavigationPlan;
+    textNotification: string;
+  } | null>(null);
+  const [stopSkippedBanner, setStopSkippedBanner] = useState<string | null>(null);
   const [isQuerying, setIsQuerying] = useState<boolean>(false);
 
   const [promptTriggeredAtSecond, setPromptTriggeredAtSecond] = useState<number | null>(null);
@@ -138,6 +147,7 @@ export function App() {
   const hasBackendSessionRef = useRef<boolean>(hasBackendSession);
   const destCoordRef = useRef<NamedCoordinate>(destCoord);
   const waypointPauseTimerRef = useRef<number | null>(null);
+  const stopSkippedTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     activePathRef.current = activePath;
@@ -192,12 +202,58 @@ export function App() {
     sendTelemetry,
     updateLocalTelemetry,
   } = useTelemetryWebSocket({
-    tripId,
+    tripId: networkType === 'osm' ? `${tripId}_OSM` : tripId,
     enabled: true,
-    onNotification: (msg) => {
+    onNotification: (msg, _state, meta) => {
       logEvent(`📡 WS State Machine: ${msg}`);
+      if (
+        meta?.transitionEvent === 'MISSED_WAYPOINT_SKIPPED' ||
+        meta?.transientState === 'MISSED_WAYPOINT_HANDLER'
+      ) {
+        setStopSkippedBanner(msg);
+        setTtsMessage(msg);
+        setSelectedPoi(null);
+        setLeg1Route([]);
+        setLeg2Route([]);
+        setShowFloatingCard(false);
+        setRecommendationActive(false);
+        if (meta.activePlan?.legs?.[0]?.geometry_polyline) {
+          const directCoords = parseGeometryPolyline(meta.activePlan.legs[0].geometry_polyline);
+          if (directCoords.length > 0) {
+            setActivePath(directCoords);
+            setPathIndex(0);
+          }
+        }
+        if (stopSkippedTimerRef.current !== null) {
+          window.clearTimeout(stopSkippedTimerRef.current);
+        }
+        stopSkippedTimerRef.current = window.setTimeout(() => {
+          setStopSkippedBanner(null);
+          stopSkippedTimerRef.current = null;
+        }, 4000);
+      }
     },
   });
+
+  useEffect(() => {
+    if (!recommendationActive) return;
+    const interval = window.setInterval(() => {
+      setRecommendationCountdown((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(interval);
+          setRecommendationActive(false);
+          setPendingRecommendation(null);
+          if (!selectedPoiRef.current) {
+            setShowFloatingCard(false);
+          }
+          logEvent('⏱️ Recommendation card auto-dismissed after 15s (T-06).');
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [recommendationActive, logEvent]);
 
   // 1Hz WebSocket telemetry heartbeat while driving & session is active
   useEffect(() => {
@@ -385,11 +441,19 @@ export function App() {
       window.clearTimeout(waypointPauseTimerRef.current);
       waypointPauseTimerRef.current = null;
     }
+    if (stopSkippedTimerRef.current !== null) {
+      window.clearTimeout(stopSkippedTimerRef.current);
+      stopSkippedTimerRef.current = null;
+    }
     setIsDriving(false);
     setPathIndex(0);
     setSelectedPoi(null);
     setNavigationPlan(null);
     setShowFloatingCard(false);
+    setRecommendationActive(false);
+    setRecommendationCountdown(15);
+    setPendingRecommendation(null);
+    setStopSkippedBanner(null);
     setHasBackendSession(false);
     setLeg1Route([]);
     setLeg2Route([]);
@@ -515,22 +579,20 @@ export function App() {
         const selected: SelectedPOI = { ...data.selected_poi, arrived: false };
         const plan = data.navigation_plan;
 
-        setSelectedPoi(selected);
-        setNavigationPlan(plan);
+        setPendingRecommendation({
+          selectedPoi: selected,
+          navigationPlan: plan,
+          textNotification: data.text_notification,
+        });
+        setRecommendationActive(true);
+        setRecommendationCountdown(15);
         setShowFloatingCard(true);
         setHasBackendSession(true);
         setTtsMessage(data.text_notification);
 
         logEvent(
-          `✅ TRỢ LÝ ẢO ĐÃ BẺ LỘ TRÌNH: Thêm điểm dừng ${selected.name} (+${(selected.detour_seconds / 60).toFixed(1)} phút detour)`
+          `✅ TRỢ LÝ ẢO GỢI Ý: ${selected.name} (+${(selected.detour_seconds / 60).toFixed(1)} phút detour). Chờ ADD STOP (15s)...`
         );
-
-        const leg1Coords = parseGeometryPolyline(plan.legs[0]?.geometry_polyline ?? '');
-        const leg2Coords = parseGeometryPolyline(plan.legs[1]?.geometry_polyline ?? '');
-        setLeg1Route(leg1Coords);
-        setLeg2Route(leg2Coords);
-        setActivePath([...leg1Coords, ...leg2Coords]);
-        setPathIndex(0);
       } else {
         logEvent(`⚠️ Trợ lý ảo phản hồi: ${data.text_notification}`);
         setTtsMessage(data.text_notification);
@@ -540,6 +602,95 @@ export function App() {
       logEvent('⚠️ Lỗi kết nối API /api/v1/recommend.');
     } finally {
       setIsQuerying(false);
+    }
+  };
+
+  const effectiveTripId = networkType === 'osm' ? `${tripId}_OSM` : tripId;
+
+  const handleAcceptStop = async () => {
+    if (!pendingRecommendation) return;
+    const { selectedPoi: candidate, navigationPlan: plan, textNotification } = pendingRecommendation;
+    const currentPos = activePath[pathIndex] ?? [startCoord.latitude, startCoord.longitude];
+
+    try {
+      const res = await fetch(
+        `/api/v1/trip/${encodeURIComponent(effectiveTripId)}/waypoint/accept`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            selected_poi: candidate,
+            navigation_plan: plan,
+            diversion_coordinate: {
+              latitude: currentPos[0],
+              longitude: currentPos[1],
+            },
+          }),
+        }
+      );
+      if (!res.ok) {
+        logEvent(`⚠️ Không thể thêm điểm dừng (${res.status}).`);
+        return;
+      }
+      const stateUpdate = (await res.json()) as TelemetryWSIncoming;
+
+      setSelectedPoi(candidate);
+      setNavigationPlan(stateUpdate.active_plan ?? plan);
+      setRecommendationActive(false);
+      setPendingRecommendation(null);
+      setShowFloatingCard(true);
+      setHasBackendSession(true);
+      setTtsMessage(stateUpdate.notification ?? textNotification);
+
+      const active = stateUpdate.active_plan ?? plan;
+      const leg1Coords = parseGeometryPolyline(active.legs[0]?.geometry_polyline ?? '');
+      const leg2Coords = parseGeometryPolyline(active.legs[1]?.geometry_polyline ?? '');
+      setLeg1Route(leg1Coords);
+      setLeg2Route(leg2Coords);
+      setActivePath([...leg1Coords, ...leg2Coords]);
+      setPathIndex(0);
+
+      logEvent(`✅ ADD STOP: Đã chèn ${candidate.name} vào lộ trình (NAVIGATING_LEG_1).`);
+    } catch (err) {
+      console.error('Accept waypoint error:', err);
+      logEvent('⚠️ Lỗi kết nối API /waypoint/accept.');
+    }
+  };
+
+  const handleCancelStop = async () => {
+    try {
+      const res = await fetch(
+        `/api/v1/trip/${encodeURIComponent(effectiveTripId)}/waypoint/cancel`,
+        { method: 'POST' }
+      );
+      if (!res.ok) {
+        logEvent(`⚠️ Không thể hủy điểm dừng (${res.status}).`);
+        return;
+      }
+      const stateUpdate = (await res.json()) as TelemetryWSIncoming;
+      setSelectedPoi(null);
+      setLeg1Route([]);
+      setLeg2Route([]);
+      setShowFloatingCard(false);
+      setRecommendationActive(false);
+      setPendingRecommendation(null);
+      if (stateUpdate.active_plan) {
+        setNavigationPlan(stateUpdate.active_plan);
+        const directCoords = parseGeometryPolyline(
+          stateUpdate.active_plan.legs[0]?.geometry_polyline ?? ''
+        );
+        if (directCoords.length > 0) {
+          setActivePath(directCoords);
+          setPathIndex(0);
+        }
+      }
+      if (stateUpdate.notification) {
+        setTtsMessage(stateUpdate.notification);
+        logEvent(`🛑 ${stateUpdate.notification}`);
+      }
+    } catch (err) {
+      console.error('Cancel waypoint error:', err);
+      logEvent('⚠️ Lỗi kết nối API /waypoint/cancel.');
     }
   };
 
@@ -570,6 +721,8 @@ export function App() {
   };
 
   const speedMps = speedKmh / 3.6;
+  const effectiveSpeedMps = isDriving ? speedMps : 0;
+  const isSpeedLocked = effectiveSpeedMps > 2.222;
   const dMinM = computeKinematicDMin(speedMps);
   const progressPct =
     activePath.length > 1 ? Math.round((pathIndex / (activePath.length - 1)) * 100) : 0;
@@ -769,7 +922,11 @@ export function App() {
             </Card>
 
             {/* 3. IN-FLIGHT VOICE PROMPT CONSOLE */}
-            <QueryInputBar isLoading={isQuerying} onSubmitQuery={(q) => void handleExecuteQuery(q)} />
+            <QueryInputBar
+              isLoading={isQuerying}
+              isSpeedLocked={isSpeedLocked}
+              onSubmitQuery={(q) => void handleExecuteQuery(q)}
+            />
 
             {/* 4. VA ACOUSTIC RESPONSE (TTS BUBBLE) */}
             <Card className="gap-1.5 border-zinc-800 bg-zinc-900/50 py-3 ring-zinc-800">
@@ -807,12 +964,48 @@ export function App() {
             onMapClickPick={handleMapClickPick}
           />
 
+          {stopSkippedBanner && (
+            <div className="absolute top-4 left-1/2 z-30 -translate-x-1/2 animate-pulse rounded-xl border border-rose-400/60 bg-rose-600/95 px-5 py-2.5 text-center shadow-2xl backdrop-blur-md">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-white">
+                Stop Skipped
+              </div>
+              <div className="text-[11px] font-medium text-rose-100">{stopSkippedBanner}</div>
+            </div>
+          )}
+
           <RecommendationCard
-            selectedPoi={selectedPoi}
-            navigationPlan={navigationPlan}
-            textNotification={ttsMessage}
+            selectedPoi={
+              recommendationActive && pendingRecommendation
+                ? pendingRecommendation.selectedPoi
+                : selectedPoi
+            }
+            navigationPlan={
+              recommendationActive && pendingRecommendation
+                ? pendingRecommendation.navigationPlan
+                : navigationPlan
+            }
+            textNotification={
+              recommendationActive && pendingRecommendation
+                ? pendingRecommendation.textNotification
+                : ttsMessage
+            }
             visible={showFloatingCard}
-            onDismiss={() => setShowFloatingCard(false)}
+            isRecommendationActive={recommendationActive}
+            countdownSec={recommendationActive ? recommendationCountdown : undefined}
+            canCancelStop={
+              !recommendationActive &&
+              Boolean(selectedPoi) &&
+              backendTripState === 'NAVIGATING_LEG_1'
+            }
+            onAcceptStop={() => void handleAcceptStop()}
+            onCancelStop={() => void handleCancelStop()}
+            onDismiss={() => {
+              setRecommendationActive(false);
+              setPendingRecommendation(null);
+              if (!selectedPoi) {
+                setShowFloatingCard(false);
+              }
+            }}
           />
         </main>
 
@@ -915,7 +1108,9 @@ export function App() {
               </span>
               <div
                 ref={logBoxRef}
-                className="h-52 space-y-1.5 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-900/50 p-2.5 font-mono text-[10px] text-zinc-400"
+                className={`h-52 space-y-1.5 rounded-xl border border-zinc-800 bg-zinc-900/50 p-2.5 font-mono text-[10px] text-zinc-400 ${
+                  isSpeedLocked ? 'overflow-hidden opacity-75' : 'overflow-y-auto'
+                }`}
               >
                 {logs.map((entry) => (
                   <div key={entry.id}>

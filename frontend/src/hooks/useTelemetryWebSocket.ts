@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
+  NavigationPlan,
   TelemetryWSIncoming,
   TelemetryWSOutgoing,
+  TransitionEvent,
   TripState,
   VehicleTelemetry,
 } from '@/types/telemetry';
 
 export type WebSocketStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
+
+export interface TelemetryNotificationMeta {
+  transientState?: TripState | null;
+  transitionEvent?: TransitionEvent | null;
+  activePlan?: NavigationPlan | null;
+}
 
 interface UseTelemetryWebSocketOptions {
   tripId: string;
@@ -14,13 +22,20 @@ interface UseTelemetryWebSocketOptions {
   wsBaseUrl?: string;
   reconnectIntervalMs?: number;
   maxReconnectDelayMs?: number;
-  onNotification?: (message: string, state: TripState) => void;
+  onNotification?: (
+    message: string,
+    state: TripState,
+    meta?: TelemetryNotificationMeta
+  ) => void;
 }
 
 interface UseTelemetryWebSocketReturn {
   status: WebSocketStatus;
   telemetry: VehicleTelemetry | null;
   tripState: TripState;
+  lastTransientState: TripState | null;
+  lastTransitionEvent: TransitionEvent | null;
+  activePlan: NavigationPlan | null;
   lastNotification: string | null;
   terminalDestinationIntact: boolean;
   sendTelemetry: (telemetry: VehicleTelemetry, resumeSignal?: boolean) => boolean;
@@ -42,6 +57,9 @@ export function useTelemetryWebSocket({
   const [status, setStatus] = useState<WebSocketStatus>('disconnected');
   const [telemetry, setTelemetry] = useState<VehicleTelemetry | null>(null);
   const [tripState, setTripState] = useState<TripState>('INIT');
+  const [lastTransientState, setLastTransientState] = useState<TripState | null>(null);
+  const [lastTransitionEvent, setLastTransitionEvent] = useState<TransitionEvent | null>(null);
+  const [activePlan, setActivePlan] = useState<NavigationPlan | null>(null);
   const [lastNotification, setLastNotification] = useState<string | null>(null);
   const [terminalDestinationIntact, setTerminalDestinationIntact] = useState<boolean>(true);
 
@@ -81,7 +99,7 @@ export function useTelemetryWebSocket({
       }
     }
 
-    const url = `${wsBaseUrl.replace(/\/$/, '')}/ws/trip/${encodeURIComponent(tripId)}`;
+    const url = `${wsBaseUrl.replace(/\/$/, '')}/api/v1/trip/${encodeURIComponent(tripId)}/ws`;
     queueMicrotask(() => {
       if (!isUnmountedRef.current) setStatus('connecting');
     });
@@ -103,12 +121,26 @@ export function useTelemetryWebSocket({
           if (payload.state) {
             setTripState(payload.state);
           }
+          setLastTransientState(payload.transient_state ?? null);
+          setLastTransitionEvent(payload.transition_event ?? null);
+          if (payload.active_plan !== undefined) {
+            setActivePlan(payload.active_plan ?? null);
+          }
           if (typeof payload.terminal_destination_intact === 'boolean') {
             setTerminalDestinationIntact(payload.terminal_destination_intact);
           }
-          if (payload.notification) {
-            setLastNotification(payload.notification);
-            onNotificationRef.current?.(payload.notification, payload.state);
+          const isMissed =
+            payload.transition_event === 'MISSED_WAYPOINT_SKIPPED' ||
+            payload.transient_state === 'MISSED_WAYPOINT_HANDLER';
+          const effectiveNotif =
+            payload.notification ?? (isMissed ? 'Stop Skipped. Rerouting directly.' : null);
+          if (effectiveNotif) {
+            setLastNotification(effectiveNotif);
+            onNotificationRef.current?.(effectiveNotif, payload.state, {
+              transientState: payload.transient_state,
+              transitionEvent: payload.transition_event,
+              activePlan: payload.active_plan,
+            });
           }
         } catch {
           // Ignore malformed frames
@@ -192,8 +224,11 @@ export function useTelemetryWebSocket({
       }
 
       const outgoing: TelemetryWSOutgoing = {
-        telemetry: enriched,
-        resume_signal: resumeSignal,
+        action: 'TELEMETRY_UPDATE',
+        payload: {
+          telemetry: enriched,
+          resume_signal: resumeSignal,
+        },
       };
       ws.send(JSON.stringify(outgoing));
       return true;
@@ -210,6 +245,9 @@ export function useTelemetryWebSocket({
     status: enabled ? status : 'disconnected',
     telemetry,
     tripState,
+    lastTransientState,
+    lastTransitionEvent,
+    activePlan,
     lastNotification,
     terminalDestinationIntact,
     sendTelemetry,

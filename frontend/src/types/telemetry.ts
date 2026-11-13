@@ -156,6 +156,17 @@ export type TripState =
   | 'MISSED_WAYPOINT_HANDLER'
   | 'TRIP_COMPLETED';
 
+export type TransitionEvent =
+  | 'TRIP_STARTED'
+  | 'WAYPOINT_ACCEPTED'
+  | 'WAYPOINT_REPLACED'
+  | 'WAYPOINT_CANCELLED'
+  | 'WAYPOINT_ARRIVED'
+  | 'WAYPOINT_RESUMED'
+  | 'WAYPOINT_AUTO_RESUMED'
+  | 'MISSED_WAYPOINT_SKIPPED'
+  | 'TRIP_COMPLETED';
+
 export type SimulationStatusLabel =
   | 'CHỜ XUẤT PHÁT'
   | 'ĐANG LÁI XE'
@@ -164,15 +175,24 @@ export type SimulationStatusLabel =
   | 'ĐÃ TỚI ĐÍCH (D)';
 
 export interface TelemetryWSOutgoing {
-  telemetry: VehicleTelemetry;
-  resume_signal: boolean;
+  action?: 'TELEMETRY_UPDATE';
+  payload?: {
+    telemetry: VehicleTelemetry;
+    resume_signal: boolean;
+  };
+  telemetry?: VehicleTelemetry;
+  resume_signal?: boolean;
 }
 
 export interface TelemetryWSIncoming {
+  type?: 'STATE_UPDATE';
   trip_id: string;
   state: TripState;
+  transient_state?: TripState | null;
+  transition_event?: TransitionEvent | null;
   notification?: string | null;
   terminal_destination_intact: boolean;
+  active_plan?: NavigationPlan | null;
 }
 
 export interface MapEdge {

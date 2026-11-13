@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 interface QueryInputBarProps {
   isLoading: boolean;
+  isSpeedLocked?: boolean;
   onSubmitQuery: (queryText: string) => void;
 }
 
@@ -44,7 +45,7 @@ const QUICK_PROMPTS = [
   },
 ] as const;
 
-export function QueryInputBar({ isLoading, onSubmitQuery }: QueryInputBarProps) {
+export function QueryInputBar({ isLoading, isSpeedLocked = false, onSubmitQuery }: QueryInputBarProps) {
   const [inputText, setInputText] = useState('');
 
   const handleQuickPrompt = (query: string) => {
@@ -103,14 +104,19 @@ export function QueryInputBar({ isLoading, onSubmitQuery }: QueryInputBarProps) 
           <input
             type="text"
             value={inputText}
+            disabled={isSpeedLocked || isLoading}
             onChange={(e) => setInputText(e.target.value)}
-            placeholder="Hoặc gõ câu lệnh tùy ý rồi nhấn Enter..."
-            className="h-9 w-full rounded-lg border border-zinc-800 bg-zinc-900 pr-16 pl-3 text-xs text-zinc-100 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none"
+            placeholder={
+              isSpeedLocked
+                ? 'NHTSA Lockout (>8 km/h): Keyboard disabled while moving'
+                : 'Hoặc gõ câu lệnh tùy ý rồi nhấn Enter...'
+            }
+            className="h-9 w-full rounded-lg border border-zinc-800 bg-zinc-900 pr-16 pl-3 text-xs text-zinc-100 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           />
           <Button
             type="submit"
             size="xs"
-            disabled={isLoading || !inputText.trim()}
+            disabled={isSpeedLocked || isLoading || !inputText.trim()}
             className="absolute right-1.5 bg-indigo-600 px-2.5 text-[11px] font-semibold text-white hover:bg-indigo-500"
           >
             <Send className="mr-1 h-3 w-3" />
