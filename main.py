@@ -9,9 +9,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from models.query import RecommendPOIRequest, TextQuery
-from models.route import RecommendPOIResponse
+from models.route import RecommendPOIResponse, NavigationPlan, SelectedPOI
+from models.poi import POI, POICategory
 from models.telemetry import VehicleTelemetry, Coordinate
-from models.session import TripState, TripSession
+from models.session import TripState, TripSession, TransitionResult
 from data.sample_hanoi_network import create_hanoi_network
 from services.recommendation_service import RecommendationService
 from services.state_machine import TripStateMachine
@@ -249,8 +250,13 @@ def recommend_poi(request: RecommendPOIRequest):
 
     response = active_rec.recommend(request)
 
-    # Initialize trip session in state machine
-    if response.status == "SUCCESS" and response.selected_poi and response.navigation_plan:
+    # Initialize trip session in state machine when not already active
+    if (
+        request.trip_id not in state_machine.sessions
+        and response.status == "SUCCESS"
+        and response.selected_poi
+        and response.navigation_plan
+    ):
         active_poi = next((p for p in current_pois if p.place_id == response.selected_poi.place_id), None)
         state_machine.get_or_create_session(
             trip_id=request.trip_id,
@@ -268,6 +274,88 @@ class TelemetryUpdatePayload(BaseModel):
     resume_signal: bool = False
 
 
+class AcceptWaypointPayload(BaseModel):
+    selected_poi: Optional[SelectedPOI] = None
+    waypoint: Optional[POI] = None
+    navigation_plan: NavigationPlan
+    diversion_coordinate: Optional[Coordinate] = None
+    diversion_node_id: Optional[str] = None
+
+
+def _serialize_state_update(
+    trip_id: str,
+    session: TripSession,
+    result: TransitionResult,
+) -> Dict[str, Any]:
+    return {
+        "type": "STATE_UPDATE",
+        "trip_id": trip_id,
+        "state": result.state.value,
+        "transient_state": result.transient_state.value if result.transient_state else None,
+        "transition_event": result.transition_event.value if result.transition_event else None,
+        "notification": result.notification,
+        "terminal_destination_intact": session.verify_destination_integrity(),
+        "active_plan": session.active_plan.model_dump() if session.active_plan else None,
+    }
+
+
+def _resolve_poi_for_accept(trip_id: str, payload: AcceptWaypointPayload) -> Optional[POI]:
+    if payload.waypoint is not None:
+        return payload.waypoint
+    if payload.selected_poi is None:
+        return None
+    current_pois = get_osm_resources()[1] if "OSM" in trip_id.upper() else poi_database
+    matched = next((p for p in current_pois if p.place_id == payload.selected_poi.place_id), None)
+    if matched is not None:
+        return matched
+    return POI(
+        place_id=payload.selected_poi.place_id,
+        name=payload.selected_poi.name,
+        category=POICategory.CONVENIENCE,
+        rating=payload.selected_poi.rating,
+        polygon_centroid=payload.selected_poi.access_entry,
+        access_entry=payload.selected_poi.access_entry,
+        access_exit=payload.selected_poi.access_exit,
+    )
+
+
+@app.post("/api/v1/trip/{trip_id}/waypoint/accept")
+def accept_waypoint(trip_id: str, payload: AcceptWaypointPayload):
+    """
+    Accepts or replaces a waypoint on an active trip session (T-04, T-14, T-20).
+    """
+    poi = _resolve_poi_for_accept(trip_id, payload)
+    if poi is None:
+        raise HTTPException(status_code=422, detail="Either selected_poi or waypoint must be provided.")
+    try:
+        result = state_machine.accept_waypoint(
+            trip_id=trip_id,
+            waypoint=poi,
+            active_plan=payload.navigation_plan,
+            diversion_coord=payload.diversion_coordinate,
+            diversion_node_id=payload.diversion_node_id,
+        )
+        session = state_machine.sessions[trip_id]
+        return _serialize_state_update(trip_id, session, result)
+    except KeyError:
+        raise HTTPException(status_code=404, detail=f"Trip session {trip_id} not found.")
+    except AssertionError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/v1/trip/{trip_id}/waypoint/cancel")
+def cancel_waypoint(trip_id: str):
+    """
+    Cancels the active waypoint from NAVIGATING_LEG_1 and reroutes directly to D (T-13).
+    """
+    try:
+        result = state_machine.cancel_waypoint(trip_id)
+        session = state_machine.sessions[trip_id]
+        return _serialize_state_update(trip_id, session, result)
+    except KeyError:
+        raise HTTPException(status_code=404, detail=f"Trip session {trip_id} not found.")
+
+
 @app.post("/api/v1/trip/{trip_id}/telemetry")
 def update_telemetry(trip_id: str, payload: TelemetryUpdatePayload):
     """
@@ -275,19 +363,13 @@ def update_telemetry(trip_id: str, payload: TelemetryUpdatePayload):
     and destination arrival.
     """
     try:
-        new_state, notification = state_machine.update_telemetry(
+        result = state_machine.process_telemetry(
             trip_id=trip_id,
             telemetry=payload.telemetry,
             resume_signal=payload.resume_signal
         )
         session = state_machine.sessions[trip_id]
-        return {
-            "trip_id": trip_id,
-            "state": new_state,
-            "notification": notification,
-            "terminal_destination_intact": session.verify_destination_integrity(),
-            "active_plan": session.active_plan
-        }
+        return _serialize_state_update(trip_id, session, result)
     except KeyError:
         raise HTTPException(status_code=404, detail=f"Trip session {trip_id} not found.")
 
@@ -322,31 +404,50 @@ def get_session(trip_id: str):
     }
 
 
-@app.websocket("/ws/trip/{trip_id}")
-async def websocket_telemetry(websocket: WebSocket, trip_id: str):
-    """
-    WebSocket endpoint for real-time 1Hz GPS telemetry streaming and instant UI notification push.
-    """
+async def _handle_websocket_telemetry(websocket: WebSocket, trip_id: str) -> None:
     await websocket.accept()
     try:
         while True:
             data = await websocket.receive_json()
-            telemetry_data = data.get("telemetry")
-            resume = data.get("resume_signal", False)
+            if isinstance(data, dict) and "payload" in data and isinstance(data["payload"], dict):
+                frame_payload = data["payload"]
+            else:
+                frame_payload = data if isinstance(data, dict) else {}
+
+            telemetry_data = frame_payload.get("telemetry")
+            resume = bool(frame_payload.get("resume_signal", False))
 
             if telemetry_data:
                 telemetry = VehicleTelemetry(**telemetry_data)
-                new_state, notification = state_machine.update_telemetry(
-                    trip_id=trip_id,
-                    telemetry=telemetry,
-                    resume_signal=resume
-                )
-                session = state_machine.sessions.get(trip_id)
-                await websocket.send_json({
-                    "trip_id": trip_id,
-                    "state": new_state,
-                    "notification": notification,
-                    "terminal_destination_intact": session.verify_destination_integrity() if session else True
-                })
+                try:
+                    result = state_machine.process_telemetry(
+                        trip_id=trip_id,
+                        telemetry=telemetry,
+                        resume_signal=resume,
+                    )
+                    session = state_machine.sessions[trip_id]
+                    await websocket.send_json(_serialize_state_update(trip_id, session, result))
+                except KeyError:
+                    await websocket.send_json({
+                        "type": "ERROR",
+                        "trip_id": trip_id,
+                        "detail": f"Trip session {trip_id} not found.",
+                    })
     except WebSocketDisconnect:
         pass
+
+
+@app.websocket("/api/v1/trip/{trip_id}/ws")
+async def websocket_telemetry_canonical(websocket: WebSocket, trip_id: str):
+    """
+    Canonical WebSocket endpoint for real-time 1Hz GPS telemetry streaming and STATE_UPDATE push.
+    """
+    await _handle_websocket_telemetry(websocket, trip_id)
+
+
+@app.websocket("/ws/trip/{trip_id}")
+async def websocket_telemetry(websocket: WebSocket, trip_id: str):
+    """
+    Legacy alias WebSocket endpoint for real-time 1Hz GPS telemetry streaming.
+    """
+    await _handle_websocket_telemetry(websocket, trip_id)

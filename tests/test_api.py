@@ -154,3 +154,111 @@ def test_map_network_endpoint(client):
     assert len(data["pois"]) > 0
     assert data["destination"]["name"] == "VinUniversity"
 
+
+def test_api_canonical_ws_missed_waypoint_wire_contract(client):
+    """T-11 / T-12: Canonical WS emits transient_state=MISSED_WAYPOINT_HANDLER & transition_event=MISSED_WAYPOINT_SKIPPED."""
+    trip_id = "trip_ws_missed_wire_01"
+    init_payload = {
+        "trip_id": trip_id,
+        "vehicle_telemetry": {
+            "latitude": 21.01234,
+            "longitude": 105.82115,
+            "speed_mps": 16.67,
+            "heading_deg": 80.0,
+            "vehicle_profile": "car",
+        },
+        "destination": {
+            "place_id": "DEST_VINUNI_GIALAM",
+            "name": "VinUniversity",
+            "access_coordinate": {"latitude": 20.98560, "longitude": 105.94500},
+        },
+        "query": {"text": "cây xăng Petrolimex", "category": "fuel"},
+    }
+    rec_res = client.post("/api/v1/recommend", json=init_payload)
+    assert rec_res.status_code == 200
+    assert rec_res.json()["status"] == "SUCCESS"
+
+    with client.websocket_connect(f"/api/v1/trip/{trip_id}/ws") as websocket:
+        ticks = [
+            (21.01100, 105.82100, 100.0),
+            (21.00850, 105.82100, 101.0),
+            (21.00500, 105.82100, 102.0),
+        ]
+        last_msg = None
+        for lat, lon, ts in ticks:
+            websocket.send_json({
+                "action": "TELEMETRY_UPDATE",
+                "payload": {
+                    "telemetry": {
+                        "latitude": lat,
+                        "longitude": lon,
+                        "speed_mps": 16.67,
+                        "heading_deg": 180.0,
+                        "vehicle_profile": "car",
+                        "timestamp": ts,
+                    },
+                    "resume_signal": False,
+                },
+            })
+            last_msg = websocket.receive_json()
+
+        assert last_msg is not None
+        assert last_msg["type"] == "STATE_UPDATE"
+        assert last_msg["trip_id"] == trip_id
+        assert last_msg["state"] == "NAVIGATING_DIRECT"
+        assert last_msg["transient_state"] == "MISSED_WAYPOINT_HANDLER"
+        assert last_msg["transition_event"] == "MISSED_WAYPOINT_SKIPPED"
+        assert last_msg["terminal_destination_intact"] is True
+        assert last_msg["active_plan"] is not None
+        assert "Skipped" in last_msg["notification"]
+
+
+def test_api_waypoint_accept_and_cancel(client):
+    """T-04 & T-13: REST /waypoint/cancel and /waypoint/accept endpoints."""
+    trip_id = "trip_rest_ctrl_01"
+    init_payload = {
+        "trip_id": trip_id,
+        "vehicle_telemetry": {
+            "latitude": 21.01234,
+            "longitude": 105.82115,
+            "speed_mps": 16.67,
+            "heading_deg": 80.0,
+            "vehicle_profile": "car",
+        },
+        "destination": {
+            "place_id": "DEST_VINUNI_GIALAM",
+            "name": "VinUniversity",
+            "access_coordinate": {"latitude": 20.98560, "longitude": 105.94500},
+        },
+        "query": {"text": "cây xăng Petrolimex", "category": "fuel"},
+    }
+    rec_res = client.post("/api/v1/recommend", json=init_payload)
+    assert rec_res.status_code == 200
+    rec_data = rec_res.json()
+    assert rec_data["status"] == "SUCCESS"
+
+    # Cancel active waypoint -> NAVIGATING_DIRECT
+    cancel_res = client.post(f"/api/v1/trip/{trip_id}/waypoint/cancel")
+    assert cancel_res.status_code == 200
+    cancel_data = cancel_res.json()
+    assert cancel_data["type"] == "STATE_UPDATE"
+    assert cancel_data["state"] == "NAVIGATING_DIRECT"
+    assert cancel_data["transition_event"] == "WAYPOINT_CANCELLED"
+    assert cancel_data["terminal_destination_intact"] is True
+
+    # Re-accept waypoint -> NAVIGATING_LEG_1
+    accept_res = client.post(
+        f"/api/v1/trip/{trip_id}/waypoint/accept",
+        json={
+            "selected_poi": rec_data["selected_poi"],
+            "navigation_plan": rec_data["navigation_plan"],
+            "diversion_coordinate": {"latitude": 21.01234, "longitude": 105.82115},
+        },
+    )
+    assert accept_res.status_code == 200
+    accept_data = accept_res.json()
+    assert accept_data["type"] == "STATE_UPDATE"
+    assert accept_data["state"] == "NAVIGATING_LEG_1"
+    assert accept_data["transition_event"] == "WAYPOINT_ACCEPTED"
+    assert accept_data["terminal_destination_intact"] is True
+

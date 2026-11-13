@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dataclasses import dataclass
 from enum import Enum
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Field
@@ -18,11 +19,33 @@ class TripState(str, Enum):
     TRIP_COMPLETED = "TRIP_COMPLETED"
 
 
+class TransitionEvent(str, Enum):
+    TRIP_STARTED = "TRIP_STARTED"
+    WAYPOINT_ACCEPTED = "WAYPOINT_ACCEPTED"
+    WAYPOINT_REPLACED = "WAYPOINT_REPLACED"
+    WAYPOINT_CANCELLED = "WAYPOINT_CANCELLED"
+    WAYPOINT_ARRIVED = "WAYPOINT_ARRIVED"
+    WAYPOINT_RESUMED = "WAYPOINT_RESUMED"
+    WAYPOINT_AUTO_RESUMED = "WAYPOINT_AUTO_RESUMED"
+    MISSED_WAYPOINT_SKIPPED = "MISSED_WAYPOINT_SKIPPED"
+    TRIP_COMPLETED = "TRIP_COMPLETED"
+
+
+@dataclass
+class TransitionResult:
+    state: TripState
+    transient_state: Optional[TripState] = None
+    transition_event: Optional[TransitionEvent] = None
+    notification: Optional[str] = None
+
+
 class TripNotification(BaseModel):
     trip_id: str
     state: TripState
     message: str
     timestamp: float
+    transient_state: Optional[TripState] = None
+    transition_event: Optional[TransitionEvent] = None
 
 
 class TripSession(BaseModel):
