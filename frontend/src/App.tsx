@@ -7,8 +7,8 @@ import {
   RefreshCw,
   RotateCcw,
   ShieldCheck,
-  Volume2,
 } from 'lucide-react';
+import { AcousticVoiceAssistant } from '@/components/cockpit/AcousticVoiceAssistant';
 import { CockpitHeader } from '@/components/cockpit/CockpitHeader';
 import { CockpitHUDCluster } from '@/components/cockpit/CockpitHUDCluster';
 import { QueryInputBar } from '@/components/cockpit/QueryInputBar';
@@ -929,20 +929,8 @@ export function App() {
               onSubmitQuery={(q) => void handleExecuteQuery(q)}
             />
 
-            {/* 4. VA ACOUSTIC RESPONSE (TTS BUBBLE) */}
-            <Card className="gap-1.5 border-zinc-800 bg-zinc-900/50 py-3 ring-zinc-800">
-              <CardHeader className="px-3.5 pb-0">
-                <CardTitle className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-blue-300">
-                  <Volume2 className="h-3.5 w-3.5 animate-pulse text-blue-400" />
-                  <span>Giọng Nói Trợ Lý Ảo (TTS Voice)</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="px-3.5">
-                <p className="text-xs leading-relaxed italic text-zinc-200">
-                  &ldquo;{ttsMessage}&rdquo;
-                </p>
-              </CardContent>
-            </Card>
+            {/* 4. VA ACOUSTIC RESPONSE (TTS BUBBLE & AUDIO EQUALIZER) */}
+            <AcousticVoiceAssistant ttsMessage={ttsMessage} />
           </div>
         </aside>
 
