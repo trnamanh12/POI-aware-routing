@@ -72,9 +72,17 @@ class GeminiQueryParser:
         "If the driver is in a hurry ('vội', 'gấp', 'nhanh'), use context 'commute_rush_hour'."
     )
 
-    def __init__(self, api_key: Optional[str] = None, model_name: str = "gemini-3.8-flash"):
+    DEFAULT_MODEL = "gemini-3.5-flash-lite"
+
+    def __init__(self, api_key: Optional[str] = None, model_name: Optional[str] = None):
         self.api_key = api_key if api_key is not None else (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
-        self.model_name = model_name
+        env_model = os.environ.get("GEMINI_MODEL") or os.environ.get("GOOGLE_MODEL")
+        if model_name is not None and model_name.strip():
+            self.model_name = model_name.strip()
+        elif env_model and env_model.strip():
+            self.model_name = env_model.strip()
+        else:
+            self.model_name = self.DEFAULT_MODEL
         self._client = None
 
         if self.api_key:
@@ -88,7 +96,7 @@ class GeminiQueryParser:
                         retry_options=types.HttpRetryOptions(attempts=1)
                     )
                 )
-                logger.info("GeminiQueryParser initialized with Google AI Studio API key.")
+                logger.info(f"GeminiQueryParser initialized with model '{self.model_name}' and Google AI Studio API key.")
             except Exception as e:
                 logger.warning(f"Failed to initialize google-genai client: {e}. Falling back to rule-based parser.")
 

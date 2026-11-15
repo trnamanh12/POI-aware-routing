@@ -3,7 +3,7 @@
 Interactive Real-World In-Cabin Navigation & POI Recommendation Console.
 Powered by:
 - Real Vietnam OpenStreetMap Road Network & POIs (vietnam-261108.osm.pbf)
-- Google AI Studio (Gemini 2.5 Flash) Natural Language Understanding (.env)
+- Google AI Studio (Gemini) Natural Language Understanding (.env)
 """
 import os
 import sys
@@ -34,9 +34,10 @@ def main():
 
     # 1. Check AI Engine Status
     api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+    model_name = os.environ.get("GEMINI_MODEL") or GeminiQueryParser.DEFAULT_MODEL
     if api_key:
         masked_key = api_key[:6] + "..." + api_key[-4:] if len(api_key) > 10 else "***"
-        print(f"🤖 AI Studio Engine: KÍCH HOẠT (Gemini 2.5 Flash | Key: {masked_key})")
+        print(f"🤖 AI Studio Engine: KÍCH HOẠT ({model_name} | Key: {masked_key})")
     else:
         print("💡 AI Studio Engine: CHẾ ĐỘ NỘI BỘ (Fallback Rule-based Parser)")
         print("   -> Bạn có thể điền GEMINI_API_KEY vào file .env để kích hoạt AI Studio thật bất cứ lúc nào.")

@@ -52,3 +52,34 @@ def test_gemini_parser_with_mocked_gemini_response():
     assert result.trip_context == TripContext.LOW_FUEL
     assert result.max_acceptable_detour_sec == 450.0  # 7.5 min * 60
     assert result.min_rating == 4.0
+    mock_client.models.generate_content.assert_called_once()
+    assert mock_client.models.generate_content.call_args.kwargs["model"] == parser.model_name
+
+
+def test_gemini_parser_model_configuration():
+    """
+    Verify model configuration precedence:
+    1. Explicit constructor argument
+    2. GEMINI_MODEL env var
+    3. GOOGLE_MODEL env var
+    4. Default model ('gemini-3.5-flash-lite')
+    """
+    # 1. Default model when no env vars are present
+    with patch.dict("os.environ", {"GEMINI_MODEL": "", "GOOGLE_MODEL": ""}, clear=False):
+        parser = GeminiQueryParser(api_key="mock-key")
+        assert parser.model_name == "gemini-3.5-flash-lite"
+
+    # 2. GEMINI_MODEL env var
+    with patch.dict("os.environ", {"GEMINI_MODEL": "gemini-2.5-pro", "GOOGLE_MODEL": ""}, clear=False):
+        parser = GeminiQueryParser(api_key="mock-key")
+        assert parser.model_name == "gemini-2.5-pro"
+
+    # 3. GOOGLE_MODEL env var as fallback
+    with patch.dict("os.environ", {"GEMINI_MODEL": "", "GOOGLE_MODEL": "gemini-1.5-flash"}, clear=False):
+        parser = GeminiQueryParser(api_key="mock-key")
+        assert parser.model_name == "gemini-1.5-flash"
+
+    # 4. Explicit parameter overrides env var
+    with patch.dict("os.environ", {"GEMINI_MODEL": "gemini-2.5-pro"}, clear=False):
+        parser = GeminiQueryParser(api_key="mock-key", model_name="gemini-custom-model")
+        assert parser.model_name == "gemini-custom-model"
