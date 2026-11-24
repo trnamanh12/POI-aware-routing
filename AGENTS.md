@@ -1,4 +1,8 @@
-# AGENTS.md — Repository Engineering Rules
+# AGENTS.md — Universal Repository Engineering Rules
+
+> **Note for Agents & Engineers:** This document defines the binding operational rules, coding constraints, and quality gates for modifying this codebase. For the theoretical rationale, psychological mental models, and evolutionary methodology, refer to [guide.md](guide.md).
+
+---
 
 ## Mission
 
@@ -6,106 +10,134 @@ Produce small, correct, maintainable changes that fit the existing system. Optim
 
 Treat the repository as the primary source of project context: its structure, interfaces, tests, and documented decisions. Use this file for durable working rules, not as a substitute for reading the code. Do not introduce separate agent-memory or retrieval systems unless the task genuinely requires them.
 
+---
+
 ## 1. Understand before editing
 
-1. Read the applicable `AGENTS.md` files, project README, build configuration, and relevant documentation. More-specific instructions apply to their directory; higher-priority user/system instructions take precedence.
-2. Locate the feature by **business concept**. Inspect nearby domain models, services, handlers, UI components, contracts, and tests before creating new patterns.
-3. Identify the smallest set of files and modules that should change. State assumptions and dependencies. For nontrivial changes, establish a short plan with scope, acceptance criteria, and verification steps.
-4. Follow existing conventions **only when they are sound**. An existing shortcut is not necessarily a pattern to copy. If conflicting examples exist, favor the documented architecture and tested behavior.
-5. Ask before proceeding if a decision is materially ambiguous, irreversible, security-sensitive, or likely to alter public behavior. For low-risk ambiguity, make a reasonable assumption and disclose it.
-6. Before adding complexity for some speculative, near-impossible concurrency or security edge case, explain it clearly to the user first: what exact problem it causes, how likely it is, how much extra code it'll take—only add it once the user gives the nod. Don't quietly expand the scope just to make it "theoretically more robust".
+1. **Read applicable documentation:** Read the root and local `AGENTS.md` files, project README, build configuration, and relevant contracts.
+2. **Locate by business capability:** Trace the concept across domain models, services, transport handlers, storage adapters, and existing tests before introducing new patterns.
+3. **Trace callers & contracts:** Identify the smallest set of files that should change. Never edit code without first tracing its callers and data flow.
+4. **Follow conventions only when sound:** An existing shortcut in nearby code is not permission to replicate technical debt. Favor documented architecture and verified invariants.
+5. **Postmortem-first for complex patterns:** Before introducing a non-trivial architectural pattern or distributed dependency, understand its documented production failure modes and trade-offs.
+6. **No speculative complexity:** Before adding complexity for a hypothetical, near-impossible concurrency or security edge case, explain it clearly to the user first: the exact failure it prevents, its likelihood, and the code cost. Only proceed with user approval.
 
+---
 
-## 2. Architectural boundaries
+## 2. Architectural boundaries & Directory layout
 
-Organize by **business capability**, with layers separating distinct reasons to change. Names should map the same concept across the stack. For a feature named `loop`, use this layout **when those directories exist in the project**:
+Organize by **business capability**, maintaining strict separation of concerns across layers:
 
-```text
-backend/internal/domain/loop/     # concepts, types, invariants
-backend/internal/service/loop/    # use cases and orchestration
-backend/internal/handler/loop/    # HTTP/transport adaptation
-web/src/components/loops/        # UI and interaction
+```
+[ External World / Transport ] ──► [ Application Service ] ──► [ Domain Core ]
+                                              │                      ▲
+                                              ▼                      │
+                                   [ Persistence / Adapters ] ───────┘ (implements contract)
 ```
 
-Actual repository conventions take priority over these illustrative paths. Do not create directories or layers merely to match the example.
+| Layer | Primary Duty | Absolute Prohibition |
+| :--- | :--- | :--- |
+| **Domain Core** | Business concepts, state representation, mutations, invariants | Never import transport protocols, I/O drivers, database packages, or UI frameworks. Must remain pure logic. |
+| **Application / Service** | Use case workflows, transaction boundaries, coordinating domain and storage | Never parse raw wire payloads directly or bypass persistence abstractions. |
+| **Transport / Handler** | Request deserialization, status codes, protocol adaptation (gRPC, HTTP, CLI) | Never make core domain decisions or execute raw database queries. |
+| **Persistence / Adapter** | Infrastructure implementation of domain storage contracts (disk, DB, network) | Never dictate business policy or alter invariants. |
 
-| Part | Owns | Must not own |
-| --- | --- | --- |
-| **Domain** | Business concepts, state, invariants, domain rules | HTTP details, UI, database queries, infrastructure SDKs |
-| **Service / application** | Use cases, workflows, transactions, authorization decisions, coordination between domain objects and interfaces | Presentation details, transport parsing, raw DB access in handlers |
-| **Handler / transport** | Request parsing, validation of transport shape, auth context extraction, invoking services, response/error mapping | Core business decisions, direct persistence queries |
-| **UI component** | Rendering, local UI state, user interaction, calling an API/client abstraction | Server business rules, direct persistence access |
-| **Repository / adapter** (when needed) | Persistence and external-system integration behind clear contracts | Business policy that belongs in the domain or service |
+### Directory & File Organization Blueprint (Where to place code)
 
-Follow these rules:
+To ensure clear ownership and avoid speculative nesting, follow this standard evolutionary layout:
 
-- Prefer dependency flow **transport/UI → application service → domain**; infrastructure implements interfaces used by the application. Avoid cycles.
-- Keep business invariants enforceable independent of HTTP handlers and UI components.
-- Validate incoming external data just once at the entry point, then pass around values with fixed types—don't re-check every layer down the line.
-- A service must not bypass established persistence abstractions; a handler must not bypass its service to query the database.
-- Share contracts deliberately. When changing APIs, update their schemas/types, generated clients, callers, and tests together.
-- Cross-domain behavior belongs in an explicit coordinating use case or documented interface, not hidden imports into another domain's internals.
-- Choose the **fewest boundaries that provide clear ownership**. Split a module when it develops a different reason to change, substantial independent complexity, or a stable interface. Merge or avoid layers that only forward calls without adding meaningful separation.
+```text
+├── cmd/                           # Application entry points (main packages, CLI runners, server bootstrapping)
+│   └── <app-name>/main.go         # Wires up dependencies; strictly no core business logic
+├── proto/ or api/                 # External contracts, wire schemas, RPC definitions (Protobuf, OpenAPI)
+├── <capability>/                  # Domain capability package (e.g., storage, consensus, billing, auth)
+│   ├── <concept>.go               # Domain types, state mutations, and invariant assertions
+│   ├── <concept>_test.go          # Colocated unit tests asserting domain behavior
+│   ├── service.go                 # Orchestrates use cases and coordinates domain with storage (if needed)
+│   └── <adapter>.go               # Protocol adaptation or storage driver implementation (if localized)
+└── internal/                      # (For large multi-package projects) Private packages not exposed to external callers
+```
 
-## 3. Code quality: do not amplify technical debt
+### File Placement Rules for Agents
+1. **Organize by capability, not technical role:** Group code by the business capability it serves (`storage/`, `consensus/`, `auth/`), NEVER create horizontal junk drawers like `controllers/`, `models/`, `utils/`, or `helpers/`.
+2. **Colocate tests with implementation:** Place unit tests in the exact same directory alongside the source file they verify (`foo_test.go` directly next to `foo.go`). Never hide unit tests in an isolated, distant folder tree.
+3. **Flat first, nest only when earned:** 
+   - When a capability has under 5–7 files, keep them together in a flat package.
+   - Only split into subdirectories (`domain/`, `adapter/`) when a distinct sub-boundary develops substantial independent complexity or a stable interface.
+4. **Name files after domain concepts, not design patterns:** Use descriptive, capability-driven file names (`wal.go`, `sstable.go`, `compaction.go`). Avoid vague names (`common.go`, `base.go`, `manager.go`, `handler_utils.go`).
+5. **Existing conventions override:** When modifying an established project, respect its current file layout conventions (e.g. flat package structure in small/medium projects). Do not perform unsolicited directory restructurings or introduce new top-level directories without explicit requirement.
 
-- Match clear, well-tested patterns; do not replicate known shortcuts just because nearby code uses them.
-- Do not introduce magic numbers, duplicated rules, hidden side effects, unexplained fallbacks, broad catch/ignore blocks, or suppressed type/lint errors.
-- Prefer simple code and explicit names over clever abstractions. Avoid speculative generalization, new frameworks, and dependencies unless justified.
-- Don't prematurely extract logic that's only used once into a function; just inline it at the call site, unless it'll be reused or it's hiding some genuinely complex chunk.
-- Skip try/catch unless you have to, and if a function can be written in one go, don't split it up.
-- Refactor locally when necessary to implement the requested change correctly. If broader debt blocks safe work, explain the problem and propose a separate focused cleanup; do not silently expand scope.
-- Preserve backward compatibility unless an approved change explicitly breaks it. Make migrations and rollouts deliberate and reversible where possible.
-- Never hard-code secrets; respect authentication, authorization, tenant isolation, data privacy, and existing threat boundaries.
+### Boundary Rules
+- **One-way dependency flow:** Transport ──► Application Service ──► Domain Core. Infrastructure adapters implement interfaces declared by the domain or application. Avoid dependency cycles.
+- **Parse at the border, validate once:** Cleanse and deserialize untrusted external inputs once at the transport boundary into strongly-typed values. Do not pass untyped maps, raw JSON, or ambiguous dictionaries deep into the domain.
+- **Invariant protection:** Domain invariants must be enforceable independent of transport handlers.
+- **Fewest boundaries with clear ownership:** Merge or avoid layers that only forward calls without adding meaningful abstraction.
+
+---
+
+## 3. Code quality: anti-scaffolding & YAGNI
+
+- **Never generate multi-file scaffolding upfront:** Do not create empty directory trees (`models/`, `controllers/`, `services/`, `schemas/`) before an end-to-end runnable loop or focused unit test exists. Evolve the structure as code passes tests.
+- **Prefer simple code over speculative abstraction:** Match clear, well-tested patterns. Avoid premature generalization, meta-programming, and unearned third-party dependencies.
+- **Inline single-use logic:** Do not prematurely extract logic used only once into helper functions unless it isolates genuine complexity.
+- **No silent failures:** Never introduce broad catch/ignore blocks (e.g., bare `catch`, `except: pass`, unlogged branches, or suppressed linter directives).
+- **Refactor locally:** Fix immediate technical debt within the change scope. If broader debt blocks safe work, flag it as a separate task; do not silently expand scope.
+- **Never hard-code secrets:** Respect tenant isolation, authentication, and data privacy boundaries.
+
+---
 
 ## 4. Use types and contracts as quality gates
 
-- Prefer explicit types and checked interfaces. Avoid `any`, unchecked casts, and equivalent escape hatches unless justified.
-- For Go, TypeScript, Protocol Buffers, or other typed systems used here, keep definitions synchronized across backend, frontend, and wire contracts.
-- Run the repository's configured formatters, code generation, compiler/type checks, and linters where applicable. **Never hand-edit generated artifacts** when a generator owns them.
-- A successful compilation is necessary but not sufficient: types cannot prove business correctness, security, or full runtime integration.
+- **Prefer explicit types:** Avoid `any`, raw untyped maps, unchecked casts, and equivalent escape hatches unless strictly justified.
+- **Keep definitions synchronized:** Synchronize wire contracts (Protobuf, OpenAPI, TypeScript definitions) with backend implementations.
+- **Never hand-edit generated code:** Always update the source schema and regenerate via standard tools.
+- **Compilation is necessary, not sufficient:** A passing type check cannot prove runtime invariants, crash recovery, or concurrency safety.
+
+---
 
 ## 5. Feedback loop: cheapest check first
 
-After every meaningful change, verify in this order as applicable:
+Verify changes in order of increasing cost:
 
-1. **Format / compile / type-check / lint:** catch structural errors immediately.
-2. **Focused unit tests:** validate domain rules, service logic, failures, edge cases, and regressions.
-3. **Integration / end-to-end tests:** verify real paths across APIs, persistence, and UI where affected.
-4. **CI-equivalent checks:** run the broader suites and platform/build checks required by the repository before merge.
+```
+1. Format / Compile / Lint  ──►  2. Focused Unit Tests  ──►  3. Integration Tests  ──►  4. CI & Race Audits
+```
 
-Testing rules:
+1. **Format / compile / type-check / lint:** Catch syntax and structural errors immediately.
+2. **Focused unit tests:** Validate domain invariants, edge cases, and state transitions.
+3. **Integration tests:** Verify real paths across transport, storage, and persistence adapters.
+4. **CI & race checks:** Run race detectors, chaos simulations, and full test suites before finalizing.
 
-- For changed behavior, add or update tests at the lowest useful level. Prefer assertions about behavior over implementation details.
-- Include negative and boundary cases, especially authorization, tenant isolation, idempotency, concurrency, and failure handling when relevant.
-- Start narrow and expand according to the blast radius. For cross-module or contract changes, verify downstream consumers.
-- Never delete, weaken, skip, or rewrite a failing test merely to make a build green. Fix the defect or clearly explain why an expectation must legitimately change.
-- Do not claim a command passed unless it actually ran successfully. Report skipped checks and environmental blockers explicitly.
+### The 4 Resilience Gates (Checklist before PR / Commit)
+Every meaningful feature or mutation must pass these gates:
+- [ ] **Poison Input:** Invalid, empty, or malformed data is rejected at the boundary without runtime panic or internal state corruption.
+- [ ] **Crash Halfway:** If the process is terminated mid-operation, persistent state remains clean or fully recoverable on restart (atomic updates, WAL replay).
+- [ ] **Arrives Twice:** Re-applying the exact same payload/event produces the same deterministic result without duplicate side-effects (idempotency).
+- [ ] **Silent Breakage:** Invariants assert correct states; missing data or closed components return explicit sentinel errors, not silent nil/empty fallbacks.
 
-**Project commands:** Discover authoritative commands from `README`, `Makefile`, `package.json`, CI configuration, or equivalent. Use those commands; do not invent project-specific scripts. Maintainers should document exact setup, test, build, lint, codegen, and E2E commands here once known.
+---
 
 ## 6. Work in bounded tasks
 
-Each implementation task should have:
+Every task must establish:
+- **Ownership:** Specific files or modules being modified.
+- **Goal:** Observable system behavior, not vague "refactoring".
+- **Acceptance criteria:** Explicit expected behavior including boundary failure cases.
+- **Definition of done:** Verified code, passing tests, and updated contracts.
 
-- **Ownership:** named module(s), files, or interfaces the agent may modify.
-- **Goal:** observable user or system behavior, not a vague request to “improve” things.
-- **Acceptance criteria:** expected behavior plus important error/edge cases.
-- **Definition of done:** code, tests, contracts/docs as needed, and a verification report.
+Prefer small, reviewable diffs. Avoid drive-by formatting, broad renames, or unrelated dependency updates.
 
-Prefer small, independently reviewable diffs. Avoid drive-by formatting, unrelated refactors, sweeping renames, and dependency upgrades. Do not edit code you do not understand without first tracing its contract and callers.
+---
 
-## 8. Experiment safely
+## 7. Experiment safely
 
-When implementation is cheap, prefer **small, reversible experiments** over prolonged speculation for uncertain engineering questions:
+When engineering uncertainty arises:
+1. Formulate an explicit hypothesis and measurable pass/fail signal.
+2. Test in an isolated sandbox, benchmark, or focused test file.
+3. Observe actual failure modes rather than speculating.
+4. Add regression tests for discovered edge cases before declaring the solution complete.
 
-1. State a hypothesis and a measurable success/failure signal.
-2. Test in a sandbox, test environment, or otherwise safe setting.
-3. Observe actual failures; improve the design based on evidence.
-4. Add regression tests for discovered failure modes before declaring the design stable.
-
-Do not treat production as a disposable test environment. Changes affecting customer data, security, payments, infrastructure, or deployment require appropriate review, safeguards, and rollback plans.
+---
 
 ## 10. Improve the harness
 
-When an agent repeatedly makes the same mistake, fix the **source of ambiguity**: code structure, naming, contracts, types, tests, CI, or a short instruction in the appropriate `AGENTS.md`. Prefer enforceable checks over longer prompts. Add nested `AGENTS.md` files only for genuinely local rules; keep this root file concise and accurate.
+When an agent or engineer repeatedly makes the same mistake, fix the **source of ambiguity**: refine contracts, add an assertion, add a regression test, or add a concise directive to this file. Keep this root file sharp, enforceable, and actionable.
