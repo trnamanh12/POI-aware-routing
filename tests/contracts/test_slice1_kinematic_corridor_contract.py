@@ -509,16 +509,16 @@ class TestFilterCandidatesEndToEndContract:
     def test_req_kine_005_polyline_densification_kills_gaps(self):
         """
         [REQ-KINE-005.4] Polyline densification gap-closing invariant (Mutant M9 killer)
-        Given: A route polyline with two vertices separated by 1000m (e.g. 0.009 deg lon)
-               and k_rings=0 (no lateral expansion).
+        Given: A route polyline with two vertices separated by 3.1km (e.g. 0.03 deg lon)
+               and k_rings=0 (no lateral buffer expansion).
         When: build_corridor_h3_set is evaluated with 200m step densification
-        Then: The midpoint coordinate (500m along the edge) MUST be present in corridor_cells.
-              If densification is disabled, the midpoint cell is missing.
+        Then: The midpoint coordinate (~1.5km along the edge) MUST be present in corridor_cells.
+              If 200m densification is bypassed, only endpoint cells are indexed and midpoint fails.
         """
         corridor_filter = SpatialCorridorFilter(h3_resolution=8, k_rings=0)
         p1 = Coordinate(latitude=21.0000, longitude=105.8000)
-        p2 = Coordinate(latitude=21.0000, longitude=105.8100)  # ~1037 meters East
-        midpoint = Coordinate(latitude=21.0000, longitude=105.8050)  # ~518m East
+        p2 = Coordinate(latitude=21.0000, longitude=105.8300)  # ~3110 meters East
+        midpoint = Coordinate(latitude=21.0000, longitude=105.8150)  # ~1555m East
         
         corridor_cells = corridor_filter.build_corridor_h3_set([p1, p2])
         midpoint_cell = corridor_filter.coord_to_h3(midpoint)
