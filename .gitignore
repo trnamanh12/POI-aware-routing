@@ -14,4 +14,8 @@ venv/
 .env.local
 *.cache
 .vscode/
+.ua/
 
+# Lit Factory Runtime Scratch & State
+tests/eval_scratch/
+.lit_factory_state.json

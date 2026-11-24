@@ -1,0 +1,24 @@
+[importlinter]
+root_packages =
+    models
+    services
+
+[importlinter:contract:1]
+name = Models must not import services
+type = forbidden
+source_modules =
+    models
+forbidden_modules =
+    services
+
+[importlinter:contract:2]
+name = Pure domain services must not import adapter services
+type = forbidden
+source_modules =
+    services.spatial_corridor
+    services.ranking
+    services.state_machine
+    services.routing_engine
+forbidden_modules =
+    services.gemini_parser
+    services.osm_importer
