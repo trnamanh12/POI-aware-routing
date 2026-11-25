@@ -47,6 +47,10 @@ const leafletMocks = vi.hoisted(() => {
       set.add(handler);
       return mapInstance;
     }),
+    off: vi.fn((event: string, handler: MapHandler) => {
+      mapHandlers.get(event)?.delete(handler);
+      return mapInstance;
+    }),
     remove: vi.fn(),
     removeLayer: vi.fn(),
     fitBounds: vi.fn(),
@@ -369,16 +373,6 @@ describe('NavigationMap tile layers and ui-sdk controls', () => {
     expect(legendToggle.getAttribute('aria-pressed')).toBe(String(!wasOpen));
   });
 
-  test('applies per-tile dark class instead of tile-pane CSS filter wrapper', () => {
-    const { container } = render(<NavigationMap {...BASE_PROPS} />);
-    expect((container.firstElementChild as HTMLElement).classList.contains('map-theme-dark')).toBe(
-      false
-    );
-    expect(leafletMocks.tileLayerCalls[0]?.options).toMatchObject({
-      className: 'map-tile-dark',
-    });
-  });
-
   test('batches opt-in road network edges into a single canvas multi-polyline', async () => {
     const user = userEvent.setup();
     const edges = [
@@ -579,5 +573,56 @@ describe('NavigationMap tile layers and ui-sdk controls', () => {
     );
     leafletMocks.emitCircleMarkerClick(0, {});
     expect(leafletMocks.popup).not.toHaveBeenCalled();
+  });
+
+  test('applies per-tile dark class instead of tile-pane CSS filter wrapper', () => {
+    const { container } = render(<NavigationMap {...BASE_PROPS} />);
+    expect((container.firstElementChild as HTMLElement).classList.contains('map-theme-dark')).toBe(
+      false
+    );
+    expect(leafletMocks.tileLayerCalls[0]?.options).toMatchObject({
+      className: 'map-tile-dark',
+    });
+  });
+
+  test('disengages followCar on user dragstart/zoomstart and preserves followCar across programmatic setView', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<NavigationMap {...BASE_PROPS} />);
+
+    const followButton = screen.getByRole('button', { name: 'Theo dõi xe' });
+    expect(followButton.getAttribute('aria-pressed')).toBe('true');
+    leafletMocks.mapInstance.panTo.mockClear();
+
+    act(() => {
+      leafletMocks.emitMapEvent('dragstart');
+    });
+    expect(followButton.getAttribute('aria-pressed')).toBe('false');
+
+    rerender(<NavigationMap {...BASE_PROPS} carPosition={[21.015, 105.83]} />);
+    expect(leafletMocks.mapInstance.panTo).not.toHaveBeenCalled();
+
+    leafletMocks.mapInstance.setView.mockImplementation(() => {
+      leafletMocks.emitMapEvent('zoomstart');
+      return leafletMocks.mapInstance;
+    });
+    await user.click(followButton);
+    expect(followButton.getAttribute('aria-pressed')).toBe('true');
+
+    act(() => {
+      leafletMocks.emitMapEvent('zoomstart');
+    });
+    expect(followButton.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  test('unregisters all map listeners and removes map on unmount', () => {
+    const { unmount } = render(<NavigationMap {...BASE_PROPS} />);
+    unmount();
+
+    expect(leafletMocks.mapInstance.off).toHaveBeenCalledWith('click', expect.any(Function));
+    expect(leafletMocks.mapInstance.off).toHaveBeenCalledWith('dragstart', expect.any(Function));
+    expect(leafletMocks.mapInstance.off).toHaveBeenCalledWith('zoomstart', expect.any(Function));
+    expect(leafletMocks.mapInstance.off).toHaveBeenCalledWith('moveend', expect.any(Function));
+    expect(leafletMocks.mapInstance.off).toHaveBeenCalledWith('zoomend', expect.any(Function));
+    expect(leafletMocks.mapInstance.remove).toHaveBeenCalledTimes(1);
   });
 });

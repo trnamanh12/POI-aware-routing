@@ -243,6 +243,16 @@ export function NavigationMap({
   const poisRef = useRef<POI[]>(pois);
   const selectedPoiRef = useRef<SelectedPOI | null>(selectedPoi);
   const lastPoiRenderKeyRef = useRef<string>('');
+  const isProgrammaticMoveRef = useRef<boolean>(false);
+
+  const runProgrammaticCamera = useCallback((action: () => void) => {
+    isProgrammaticMoveRef.current = true;
+    try {
+      action();
+    } finally {
+      isProgrammaticMoveRef.current = false;
+    }
+  }, []);
 
   const syncVisiblePois = useCallback(() => {
     const map = mapRef.current;
@@ -351,13 +361,22 @@ export function NavigationMap({
     snapConnectorLayerRef.current = L.layerGroup().addTo(map);
     poiLayerRef.current = L.layerGroup().addTo(map);
 
-    map.on('click', (e: L.LeafletMouseEvent) => {
+    const handleMapClick = (e: L.LeafletMouseEvent) => {
       if (!clickPickStateRef.current) return;
       onMapClickPickRef.current(e.latlng.lat, e.latlng.lng);
-    });
+    };
+    const handleUserCameraGesture = () => {
+      if (!isProgrammaticMoveRef.current) {
+        setFollowCar(false);
+      }
+    };
     const handleViewportChange = () => {
       syncVisiblePoisRef.current();
     };
+
+    map.on('click', handleMapClick);
+    map.on('dragstart', handleUserCameraGesture);
+    map.on('zoomstart', handleUserCameraGesture);
     map.on('moveend', handleViewportChange);
     map.on('zoomend', handleViewportChange);
 
@@ -370,6 +389,13 @@ export function NavigationMap({
 
     return () => {
       ro.disconnect();
+      if (typeof map.off === 'function') {
+        map.off('click', handleMapClick);
+        map.off('dragstart', handleUserCameraGesture);
+        map.off('zoomstart', handleUserCameraGesture);
+        map.off('moveend', handleViewportChange);
+        map.off('zoomend', handleViewportChange);
+      }
       poiPopupRef.current = null;
       vectorRendererRef.current = null;
       map.remove();
@@ -538,9 +564,13 @@ export function NavigationMap({
         opacity: 0.9,
       }).addTo(map);
 
-      map.fitBounds(initialRouteRef.current.getBounds().pad(0.15));
+      runProgrammaticCamera(() => {
+        if (initialRouteRef.current) {
+          map.fitBounds(initialRouteRef.current.getBounds().pad(0.15));
+        }
+      });
     }
-  }, [initialRoute, leg1Route, leg2Route]);
+  }, [initialRoute, leg1Route, leg2Route, runProgrammaticCamera]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -589,7 +619,9 @@ export function NavigationMap({
     }
 
     if (followCar) {
-      map.panTo(carPosition, { animate: true, duration: 0.5 });
+      runProgrammaticCamera(() => {
+        map.panTo(carPosition, { animate: true, duration: 0.25, noMoveStart: true });
+      });
     }
 
     if (!kinematicCircleRef.current) {
@@ -605,7 +637,7 @@ export function NavigationMap({
       kinematicCircleRef.current.setLatLng(carPosition);
       kinematicCircleRef.current.setRadius(dMinM);
     }
-  }, [carPosition, carHeading, speedMps, followCar]);
+  }, [carPosition, carHeading, speedMps, followCar, runProgrammaticCamera]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -680,7 +712,9 @@ export function NavigationMap({
   const handleFollowCarChange = (nextPressed: boolean) => {
     setFollowCar(nextPressed);
     if (nextPressed && mapRef.current && carPosition) {
-      mapRef.current.setView(carPosition, 14, { animate: true });
+      runProgrammaticCamera(() => {
+        mapRef.current?.setView(carPosition, 14, { animate: true });
+      });
     }
   };
 
@@ -688,11 +722,17 @@ export function NavigationMap({
     const map = mapRef.current;
     if (!map) return;
     if (initialRouteRef.current) {
-      map.fitBounds(initialRouteRef.current.getBounds().pad(0.15));
+      runProgrammaticCamera(() => {
+        if (initialRouteRef.current) {
+          map.fitBounds(initialRouteRef.current.getBounds().pad(0.15));
+        }
+      });
       setFollowCar(false);
     } else if (leg1RouteRef.current && leg2RouteRef.current) {
       const combined = leg1RouteRef.current.getBounds().extend(leg2RouteRef.current.getBounds());
-      map.fitBounds(combined.pad(0.15));
+      runProgrammaticCamera(() => {
+        map.fitBounds(combined.pad(0.15));
+      });
       setFollowCar(false);
     }
   };
