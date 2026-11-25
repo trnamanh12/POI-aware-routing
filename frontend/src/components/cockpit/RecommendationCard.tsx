@@ -1,19 +1,17 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  AlertTriangle,
+  CheckCircle2,
   Clock,
+  CornerDownRight,
   MapPin,
   Navigation,
   ShieldCheck,
   Star,
   X,
-  CheckCircle2,
-  AlertTriangle,
-  CornerDownRight,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import type { NavigationPlan, SelectedPOI } from '@/types/telemetry';
 
@@ -76,19 +74,19 @@ export function RecommendationCard({
       {visible && selectedPoi && (
         <motion.div
           key={selectedPoi.place_id}
-          initial={{ opacity: 0, y: 32, scale: 0.95 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 20, scale: 0.95 }}
-          transition={{ duration: 0.28, ease: 'easeOut' }}
-          className="absolute right-4 bottom-4 z-30 w-88 max-w-[calc(100vw-2rem)]"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 12 }}
+          transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+          className="absolute inset-x-3 top-14 z-30 sm:inset-x-auto sm:top-auto sm:right-3 sm:bottom-14 sm:w-[340px]"
           role="region"
           aria-label="Thẻ gợi ý điểm dừng tiện tuyến"
         >
-          <Card className="overflow-hidden border border-emerald-500/40 bg-zinc-950/95 shadow-2xl backdrop-blur-xl ring-1 ring-emerald-500/30">
-            {/* 15-SECOND AUTO-DISMISS PROGRESS BAR (T-06 ASIL-B) */}
+          <div className="overflow-hidden rounded-xl border border-teal-500/40 bg-[#11151c]/98 shadow-2xl backdrop-blur-md">
+            {/* 15-SECOND AUTO-DISMISS PROGRESS BAR */}
             {isRecommendationActive && (
               <div
-                className="h-1.5 w-full bg-zinc-800"
+                className="h-1 w-full bg-white/[0.08]"
                 role="progressbar"
                 aria-valuenow={countdownSec}
                 aria-valuemin={0}
@@ -96,152 +94,145 @@ export function RecommendationCard({
                 aria-label={`Tự động ẩn sau ${countdownSec} giây`}
               >
                 <div
-                  className="h-full bg-gradient-to-r from-emerald-500 via-cyan-400 to-amber-400 transition-all duration-1000 ease-linear"
+                  className="h-full bg-teal-400 transition-all duration-1000 ease-linear"
                   style={{ width: `${countdownPercent}%` }}
                 />
               </div>
             )}
 
-            <CardHeader className="flex flex-row items-start justify-between gap-2 px-4 pt-3.5 pb-2">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge className="border-emerald-500/30 bg-emerald-500/20 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                    <Navigation className="mr-1 h-3 w-3" aria-hidden="true" />
-                    {selectedPoi.arrived ? 'ĐÃ ĐẾN TRẠM DỪNG' : 'ĐIỂM DỪNG TIỆN TUYẾN'}
-                  </Badge>
-
-                  <Badge
-                    variant="outline"
-                    className="border-amber-500/40 bg-amber-500/10 text-[10px] font-mono font-bold text-amber-300"
-                  >
-                    <Star className="mr-1 h-3 w-3 fill-amber-400 text-amber-400" aria-hidden="true" />
-                    {selectedPoi.rating.toFixed(1)} / 5.0
-                  </Badge>
-
-                  {isRecommendationActive && (
-                    <span className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-400">
-                      ⏱ {countdownSec}s
+            <div className="space-y-3 p-4">
+              {/* Header */}
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-teal-500/30 bg-teal-500/15 px-2 py-0.5 text-[11px] font-medium text-teal-300">
+                      <Navigation className="h-3 w-3" aria-hidden="true" />
+                      {selectedPoi.arrived ? 'Đã đến trạm dừng' : 'Điểm dừng gợi ý'}
                     </span>
-                  )}
+
+                    <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-amber-300">
+                      <Star className="h-3 w-3 fill-amber-400 text-amber-400" aria-hidden="true" />
+                      {selectedPoi.rating.toFixed(1)}
+                    </span>
+
+                    {isRecommendationActive && (
+                      <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-amber-300">
+                        {countdownSec}s
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-100">
+                    <MapPin className="h-4 w-4 shrink-0 text-teal-400" aria-hidden="true" />
+                    <span className="truncate">{selectedPoi.name}</span>
+                  </h3>
                 </div>
 
-                <CardTitle className="flex items-center gap-1.5 text-base font-extrabold text-zinc-100">
-                  <MapPin className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
-                  <span className="truncate">{selectedPoi.name}</span>
-                </CardTitle>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={onDismiss}
+                  className="h-7 w-7 shrink-0 text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
+                  title="Bỏ qua gợi ý (Esc)"
+                  aria-label="Đóng thẻ gợi ý"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </Button>
               </div>
 
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                onClick={onDismiss}
-                className="h-7 w-7 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-                title="Bỏ qua gợi ý (Esc)"
-                aria-label="Đóng thẻ gợi ý"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </CardHeader>
-
-            <CardContent className="space-y-3 px-4 pb-4 text-xs">
-              {/* ACOUSTIC ASSISTANT CALLOUT */}
+              {/* Assistant Message */}
               {textNotification && (
-                <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/70 p-2.5 text-[11px] leading-relaxed text-zinc-300">
-                  <span className="font-semibold text-cyan-300">Trợ lý dẫn đường: </span>
-                  <span className="italic">&ldquo;{textNotification}&rdquo;</span>
-                </div>
+                <p className="rounded-lg border border-white/[0.08] bg-[#0b0e13] px-3 py-2 text-xs leading-relaxed text-slate-300">
+                  “{textNotification}”
+                </p>
               )}
 
-              {/* DETOUR METRICS GRID */}
+              {/* Metrics */}
               <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-2.5">
-                  <div className="flex items-center gap-1 text-[10px] font-medium text-zinc-400">
-                    <Clock className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
-                    <span>Thời Gian Detour (Δt)</span>
+                <div className="rounded-lg border border-white/[0.08] bg-[#171c25] p-2.5">
+                  <div className="flex items-center gap-1 text-[11px] text-slate-400">
+                    <Clock className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+                    <span>Độ lệch Δt</span>
                   </div>
-                  <div className="mt-1 font-mono text-sm font-black text-cyan-300">
+                  <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-slate-100">
                     +{detourMinutes} phút
                   </div>
-                  <div className="text-[9px] text-zinc-500">
-                    ({selectedPoi.detour_seconds}s lệch tuyến)
+                  <div className="font-mono text-[11px] tabular-nums text-slate-400">
+                    +{selectedPoi.detour_seconds}s
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-2.5">
-                  <div className="flex items-center gap-1 text-[10px] font-medium text-zinc-400">
+                <div className="rounded-lg border border-white/[0.08] bg-[#171c25] p-2.5">
+                  <div className="flex items-center gap-1 text-[11px] text-slate-400">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                    <span>Lộ Trình Đích Cuối</span>
+                    <span>Tổng tuyến</span>
                   </div>
-                  <div className="mt-1 font-mono text-sm font-black text-emerald-300">
-                    {totalDistKm ? `${totalDistKm} km` : '2 Chặng'}
+                  <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-slate-100">
+                    {totalDistKm ? `${totalDistKm} km` : '2 chặng'}
                   </div>
-                  <div className="text-[9px] text-zinc-500">Bảo toàn điểm đích D (INV-1)</div>
+                  <div className="text-[11px] text-emerald-400">Đích D bảo toàn</div>
                 </div>
               </div>
 
-              {/* UTILITY SCORE PROGRESS */}
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-medium text-zinc-400">Chỉ số tối ưu đa mục tiêu (Utility):</span>
-                  <span className="font-mono font-black text-cyan-400">
+              {/* Utility Score */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-400">Điểm tối ưu (Utility)</span>
+                  <span className="font-mono font-semibold tabular-nums text-teal-300">
                     {utilityScore.toFixed(1)} / 100
                   </span>
                 </div>
                 <Progress
                   value={Math.min(100, Math.max(0, utilityScore))}
-                  className="h-2 bg-zinc-800 [&>[data-slot=progress-indicator]]:bg-gradient-to-r [&>[data-slot=progress-indicator]]:from-cyan-500 [&>[data-slot=progress-indicator]]:to-emerald-500"
+                  className="h-1.5 bg-white/[0.08] [&>[data-slot=progress-indicator]]:bg-teal-400"
                 />
               </div>
 
-              {/* PHYSICAL GATE SNAPPING ASSURANCE (INV-2) */}
-              <div className="flex items-center gap-1.5 rounded-lg border border-zinc-800/80 bg-zinc-900/40 px-2.5 py-1.5 text-[10px] text-zinc-400">
-                <CornerDownRight className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
-                <span>
-                  Đã snap vào cổng vào vật lý (access_entry), không snap tâm khu đất.
-                </span>
+              {/* Access Gate Snapping Note */}
+              <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                <span>Đã snap cổng vào vật lý (access_entry).</span>
               </div>
 
-              {/* IN-CABIN PRIMARY ACTION BUTTONS (48px+ TOUCH TARGET) */}
+              {/* Action Buttons (44px+ tap target) */}
               {isRecommendationActive && onAcceptStop && (
                 <div className="flex items-center gap-2 pt-1">
                   <Button
                     type="button"
                     onClick={onAcceptStop}
-                    className="min-h-[48px] flex-1 bg-gradient-to-r from-emerald-600 to-teal-600 text-xs font-black uppercase tracking-wider text-white shadow-lg shadow-emerald-600/30 hover:from-emerald-500 hover:to-teal-500"
+                    className="min-h-[44px] flex-1 bg-teal-600 text-xs font-semibold text-white hover:bg-teal-500"
                     aria-label="Chấp nhận ghé trạm này"
                   >
                     <CheckCircle2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                    CHẤP NHẬN GHÉ TRẠM [Enter]
+                    Chấp nhận ghé trạm [Enter]
                   </Button>
 
                   <Button
                     type="button"
                     variant="outline"
                     onClick={onDismiss}
-                    className="min-h-[48px] border-zinc-700 bg-zinc-900 px-4 text-xs font-bold text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                    className="min-h-[44px] border-white/[0.12] bg-[#171c25] px-3.5 text-xs font-medium text-slate-200 hover:bg-[#1e2530]"
                     aria-label="Bỏ qua gợi ý"
                   >
-                    Bỏ Qua [Esc]
+                    Bỏ qua
                   </Button>
                 </div>
               )}
 
-              {/* CANCEL STOP BUTTON WHEN NAVIGATING_LEG_1 */}
               {!isRecommendationActive && canCancelStop && onCancelStop && (
-                <div className="pt-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={onCancelStop}
-                    className="min-h-[44px] w-full border-rose-500/50 bg-rose-950/40 text-xs font-bold uppercase tracking-wider text-rose-300 shadow hover:bg-rose-900/60 hover:text-white"
-                  >
-                    <AlertTriangle className="mr-1.5 h-4 w-4 text-rose-400" aria-hidden="true" />
-                    HỦY ĐIỂM DỪNG (REROUTE VỀ ĐÍCH D) [C]
-                  </Button>
-                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onCancelStop}
+                  className="min-h-[44px] w-full border-rose-500/40 bg-rose-500/10 text-xs font-medium text-rose-300 hover:bg-rose-500/20 hover:text-rose-200"
+                >
+                  <AlertTriangle className="mr-1.5 h-4 w-4 text-rose-400" aria-hidden="true" />
+                  Hủy điểm dừng · Về thẳng D [C]
+                </Button>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </motion.div>
       )}
     </AnimatePresence>
