@@ -238,3 +238,15 @@ export interface LogEntry {
   timestamp: string;
   message: string;
 }
+
+export type PlaceSource = 'preset' | 'corridor_poi' | 'photon' | 'nominatim' | 'map_pick';
+
+export interface PlaceCandidate {
+  place_id: string;
+  label: string;
+  subtitle: string;
+  latitude: number;
+  longitude: number;
+  source: PlaceSource;
+  in_corridor: boolean;
+}

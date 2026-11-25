@@ -25,14 +25,6 @@ import {
   SegmentedControlItem,
 } from '@ui-sdk/react/segmented-control';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectItemIndicator,
-  SelectTrigger,
-  SelectValue,
-} from '@ui-sdk/react/select';
-import {
   Slider,
   SliderControl,
   SliderIndicator,
@@ -51,8 +43,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Drawer as VaulDrawer } from 'vaul';
 import {
   AlertTriangle,
-  Check,
-  ChevronDown,
+  ArrowUpDown,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
@@ -77,6 +68,7 @@ import {
 import { AcousticVoiceAssistant } from '@/components/cockpit/AcousticVoiceAssistant';
 import { CockpitHeader } from '@/components/cockpit/CockpitHeader';
 import { CockpitHUDCluster } from '@/components/cockpit/CockpitHUDCluster';
+import { PlaceSearchCombobox } from '@/components/cockpit/PlaceSearchCombobox';
 import { QueryInputBar } from '@/components/cockpit/QueryInputBar';
 import { RecommendationCard } from '@/components/cockpit/RecommendationCard';
 import { NavigationMap } from '@/components/map/NavigationMap';
@@ -97,6 +89,7 @@ import type {
   NavigationPlan,
   NetworkType,
   POI,
+  PlaceCandidate,
   PlanInitialRouteResponse,
   RecommendPOIRequest,
   RecommendPOIResponse,
@@ -106,46 +99,55 @@ import type {
   TelemetryWSIncoming,
 } from '@/types/telemetry';
 
-const START_PRESETS: Record<string, NamedCoordinate> = {
-  S_VINHTUY: {
+const DEFAULT_START_PLACES: PlaceCandidate[] = [
+  {
+    place_id: 'S_VINHTUY',
+    label: 'Nút giao Vĩnh Tuy / Cổ Linh',
+    subtitle: 'Điểm mẫu · Quận Long Biên, Hà Nội',
     latitude: 21.01234,
     longitude: 105.82115,
-    name: 'Nút giao Vĩnh Tuy',
+    source: 'preset',
+    in_corridor: true,
   },
-  S_AEON: {
+  {
+    place_id: 'S_AEON',
+    label: 'Khu vực Aeon Mall Long Biên',
+    subtitle: 'Điểm mẫu · Cổ Linh, Long Biên, Hà Nội',
     latitude: 21.0205,
     longitude: 105.89,
-    name: 'Khu vực Aeon Mall Long Biên',
+    source: 'preset',
+    in_corridor: true,
   },
-  S_COLINH_MID: {
+  {
+    place_id: 'S_COLINH_MID',
+    label: 'Đường Cổ Linh (Trạm Petrolimex)',
+    subtitle: 'Điểm mẫu · Long Biên, Hà Nội',
     latitude: 21.0214,
     longitude: 105.901,
-    name: 'Đường Cổ Linh (Gần trạm xăng)',
+    source: 'preset',
+    in_corridor: true,
   },
-};
-
-const DEST_PRESETS: Record<string, NamedCoordinate> = {
-  D_VINUNI: {
-    latitude: 20.9856,
-    longitude: 105.945,
-    name: 'VinUniversity Ocean Park',
-  },
-  D_OCEANPARK_GATE: {
-    latitude: 20.995,
-    longitude: 105.938,
-    name: 'Cổng chào Ocean Park 1',
-  },
-};
-
-const START_PRESET_ITEMS = [
-  { value: 'S_VINHTUY', label: 'Nút giao Vĩnh Tuy / Cổ Linh' },
-  { value: 'S_AEON', label: 'Khu vực Aeon Mall Long Biên' },
-  { value: 'S_COLINH_MID', label: 'Đường Cổ Linh (Trạm Petrolimex)' },
 ];
 
-const DEST_PRESET_ITEMS = [
-  { value: 'D_VINUNI', label: 'Đại học VinUniversity Ocean Park' },
-  { value: 'D_OCEANPARK_GATE', label: 'Cổng chào Vinhomes Ocean Park 1' },
+const DEFAULT_DEST_PLACES: PlaceCandidate[] = [
+  {
+    place_id: 'D_VINUNI',
+    label: 'Đại học VinUniversity Ocean Park',
+    subtitle: 'Đích mẫu · Gia Lâm, Hà Nội',
+    latitude: 20.9856,
+    longitude: 105.945,
+    source: 'preset',
+    in_corridor: true,
+  },
+  {
+    place_id: 'D_OCEANPARK_GATE',
+    label: 'Cổng chào Vinhomes Ocean Park 1',
+    subtitle: 'Đích mẫu · Gia Lâm, Hà Nội',
+    latitude: 20.995,
+    longitude: 105.938,
+    source: 'preset',
+    in_corridor: true,
+  },
 ];
 
 const SIM_RATES: SimRate[] = [1, 2, 5, 10];
@@ -182,10 +184,24 @@ export function App() {
   const [edges, setEdges] = useState<MapEdge[]>([]);
   const [pois, setPois] = useState<POI[]>([]);
 
-  const [startPresetKey, setStartPresetKey] = useState<string>('S_VINHTUY');
-  const [destPresetKey, setDestPresetKey] = useState<string>('D_VINUNI');
-  const [startCoord, setStartCoord] = useState<NamedCoordinate>(START_PRESETS.S_VINHTUY);
-  const [destCoord, setDestCoord] = useState<NamedCoordinate>(DEST_PRESETS.D_VINUNI);
+  const [startPlace, setStartPlace] = useState<PlaceCandidate>(DEFAULT_START_PLACES[0]);
+  const [destPlace, setDestPlace] = useState<PlaceCandidate>(DEFAULT_DEST_PLACES[0]);
+  const startCoord: NamedCoordinate = useMemo(
+    () => ({
+      latitude: startPlace.latitude,
+      longitude: startPlace.longitude,
+      name: startPlace.label,
+    }),
+    [startPlace]
+  );
+  const destCoord: NamedCoordinate = useMemo(
+    () => ({
+      latitude: destPlace.latitude,
+      longitude: destPlace.longitude,
+      name: destPlace.label,
+    }),
+    [destPlace]
+  );
   const [clickPickState, setClickPickState] = useState<ClickPickState>(null);
 
   const [initialRoute, setInitialRoute] = useState<LatLngTuple[]>([]);
@@ -617,21 +633,34 @@ export function App() {
   const handleMapClickPick = useCallback(
     (lat: number, lng: number) => {
       if (clickPickState === 'start') {
-        const nextStart: NamedCoordinate = {
+        const nextStartPlace: PlaceCandidate = {
+          place_id: `MAP_PICK_S_${lat.toFixed(4)}_${lng.toFixed(4)}`,
+          label: 'Điểm chọn trên bản đồ (S)',
+          subtitle: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
           latitude: lat,
           longitude: lng,
-          name: 'Điểm chọn trên bản đồ (S)',
+          source: 'map_pick',
+          in_corridor: true,
         };
-        setStartCoord(nextStart);
+        setStartPlace(nextStartPlace);
         setClickPickState('dest');
         logEvent(`Đã đặt S (${lat.toFixed(4)}, ${lng.toFixed(4)}). Nhấp tiếp để chọn Đích D.`);
       } else if (clickPickState === 'dest') {
+        const nextDestPlace: PlaceCandidate = {
+          place_id: `MAP_PICK_D_${lat.toFixed(4)}_${lng.toFixed(4)}`,
+          label: 'Điểm chọn trên bản đồ (D)',
+          subtitle: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+          latitude: lat,
+          longitude: lng,
+          source: 'map_pick',
+          in_corridor: true,
+        };
         const nextDest: NamedCoordinate = {
           latitude: lat,
           longitude: lng,
-          name: 'Điểm chọn trên bản đồ (D)',
+          name: nextDestPlace.label,
         };
-        setDestCoord(nextDest);
+        setDestPlace(nextDestPlace);
         setClickPickState(null);
         logEvent(`Đã đặt D (${lat.toFixed(4)}, ${lng.toFixed(4)}). Đang tính tuyến đường...`);
         void computeAndDrawInitialRoute(startCoord, nextDest, networkType);
@@ -651,29 +680,50 @@ export function App() {
     }
   }, [clickPickState, logEvent]);
 
-  const handleStartPresetChange = useCallback(
-    (key: string) => {
-      setStartPresetKey(key);
-      const nextStart = START_PRESETS[key];
-      if (nextStart) {
-        setStartCoord(nextStart);
-        void computeAndDrawInitialRoute(nextStart, destCoord, networkType);
-      }
+  const handleSelectStartPlace = useCallback(
+    (place: PlaceCandidate) => {
+      setStartPlace(place);
+      const nextStart: NamedCoordinate = {
+        latitude: place.latitude,
+        longitude: place.longitude,
+        name: place.label,
+      };
+      void computeAndDrawInitialRoute(nextStart, destCoord, networkType);
     },
     [computeAndDrawInitialRoute, destCoord, networkType]
   );
 
-  const handleDestPresetChange = useCallback(
-    (key: string) => {
-      setDestPresetKey(key);
-      const nextDest = DEST_PRESETS[key];
-      if (nextDest) {
-        setDestCoord(nextDest);
-        void computeAndDrawInitialRoute(startCoord, nextDest, networkType);
-      }
+  const handleSelectDestPlace = useCallback(
+    (place: PlaceCandidate) => {
+      setDestPlace(place);
+      const nextDest: NamedCoordinate = {
+        latitude: place.latitude,
+        longitude: place.longitude,
+        name: place.label,
+      };
+      void computeAndDrawInitialRoute(startCoord, nextDest, networkType);
     },
     [computeAndDrawInitialRoute, startCoord, networkType]
   );
+
+  const handleSwapEndpoints = useCallback(() => {
+    const prevStart = startPlace;
+    const prevDest = destPlace;
+    setStartPlace(prevDest);
+    setDestPlace(prevStart);
+    const nextStart: NamedCoordinate = {
+      latitude: prevDest.latitude,
+      longitude: prevDest.longitude,
+      name: prevDest.label,
+    };
+    const nextDest: NamedCoordinate = {
+      latitude: prevStart.latitude,
+      longitude: prevStart.longitude,
+      name: prevStart.label,
+    };
+    logEvent(`Đảo chiều hành trình: ${nextStart.name} → ${nextDest.name}.`);
+    void computeAndDrawInitialRoute(nextStart, nextDest, networkType);
+  }, [startPlace, destPlace, computeAndDrawInitialRoute, networkType, logEvent]);
 
   const handleSwitchNetwork = useCallback(
     (nextNet: NetworkType) => {
@@ -1004,81 +1054,37 @@ export function App() {
           </div>
 
           <div className="space-y-3">
-            <Field>
-              <div className="mb-1.5 flex items-center justify-between text-[13px]">
-                <FieldLabel className="flex items-center gap-1.5 font-medium text-secondary-foreground">
-                  <span className="inline-block h-2 w-2 rounded-full bg-emerald-400" />
-                  <span>Điểm xuất phát (S)</span>
-                </FieldLabel>
-                <span className="font-mono text-[13px] tabular-nums text-muted-foreground">
-                  {startCoord.latitude.toFixed(4)}, {startCoord.longitude.toFixed(4)}
-                </span>
-              </div>
-              <Select
-                items={START_PRESET_ITEMS}
-                value={startPresetKey}
-                onValueChange={(next) => {
-                  if (next) handleStartPresetChange(next);
-                }}
-              >
-                <SelectTrigger className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-foreground transition-colors hover:border-muted-foreground data-open:border-ring">
-                  <SelectValue className="truncate" />
-                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </SelectTrigger>
-                <SelectContent className="z-50 w-(--anchor-width) rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-2xl">
-                  {START_PRESET_ITEMS.map((item) => (
-                    <SelectItem
-                      key={item.value}
-                      value={item.value}
-                      className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-[13px] text-foreground outline-none data-highlighted:bg-accent data-selected:font-semibold data-selected:text-teal-300"
-                    >
-                      <span className="truncate">{item.label}</span>
-                      <SelectItemIndicator>
-                        <Check className="h-4 w-4 text-primary" aria-hidden="true" />
-                      </SelectItemIndicator>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+            <PlaceSearchCombobox
+              label="Điểm xuất phát (S)"
+              dotColorClass="bg-emerald-400"
+              placeholder="Nhập địa chỉ hoặc chọn điểm xuất phát..."
+              selectedPlace={startPlace}
+              defaultPlaces={DEFAULT_START_PLACES}
+              networkType={networkType}
+              onSelectPlace={handleSelectStartPlace}
+            />
 
-            <Field>
-              <div className="mb-1.5 flex items-center justify-between text-[13px]">
-                <FieldLabel className="flex items-center gap-1.5 font-medium text-secondary-foreground">
-                  <span className="inline-block h-2 w-2 rounded-full bg-rose-400" />
-                  <span>Điểm đích (D)</span>
-                </FieldLabel>
-                <span className="font-mono text-[13px] tabular-nums text-muted-foreground">
-                  {destCoord.latitude.toFixed(4)}, {destCoord.longitude.toFixed(4)}
-                </span>
-              </div>
-              <Select
-                items={DEST_PRESET_ITEMS}
-                value={destPresetKey}
-                onValueChange={(next) => {
-                  if (next) handleDestPresetChange(next);
-                }}
+            <div className="flex justify-end">
+              <Button
+                onClick={handleSwapEndpoints}
+                aria-label="Đảo chiều điểm xuất phát và điểm đích"
+                title="Đảo chiều S ↔ D"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-input bg-secondary px-3 text-[13px] font-medium text-secondary-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
-                <SelectTrigger className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-foreground transition-colors hover:border-muted-foreground data-open:border-ring">
-                  <SelectValue className="truncate" />
-                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </SelectTrigger>
-                <SelectContent className="z-50 w-(--anchor-width) rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-2xl">
-                  {DEST_PRESET_ITEMS.map((item) => (
-                    <SelectItem
-                      key={item.value}
-                      value={item.value}
-                      className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-[13px] text-foreground outline-none data-highlighted:bg-accent data-selected:font-semibold data-selected:text-teal-300"
-                    >
-                      <span className="truncate">{item.label}</span>
-                      <SelectItemIndicator>
-                        <Check className="h-4 w-4 text-primary" aria-hidden="true" />
-                      </SelectItemIndicator>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+                <ArrowUpDown className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                <span>Đảo chiều S ↔ D</span>
+              </Button>
+            </div>
+
+            <PlaceSearchCombobox
+              label="Điểm đích (D)"
+              dotColorClass="bg-rose-400"
+              placeholder="Nhập địa chỉ hoặc chọn điểm đích..."
+              selectedPlace={destPlace}
+              defaultPlaces={DEFAULT_DEST_PLACES}
+              networkType={networkType}
+              onSelectPlace={handleSelectDestPlace}
+            />
 
             <div className="flex items-center gap-2">
               <Button
@@ -1223,12 +1229,12 @@ export function App() {
     [
       handleToggleClickPick,
       clickPickState,
-      startCoord,
-      startPresetKey,
-      handleStartPresetChange,
-      destCoord,
-      destPresetKey,
-      handleDestPresetChange,
+      startPlace,
+      destPlace,
+      networkType,
+      handleSelectStartPlace,
+      handleSelectDestPlace,
+      handleSwapEndpoints,
       hasPlannedRoute,
       computeAndDrawInitialRoute,
       speedKmh,

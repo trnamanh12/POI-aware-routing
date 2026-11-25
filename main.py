@@ -25,6 +25,7 @@ from models.poi import POI, POICategory
 from models.telemetry import VehicleTelemetry, Coordinate
 from models.session import TripState, TripSession, TransitionResult
 from data.sample_hanoi_network import create_hanoi_network
+from services.place_search import PlaceSearchService
 from services.recommendation_service import RecommendationService
 from services.state_machine import TripStateMachine
 
@@ -49,6 +50,7 @@ app.add_middleware(
 router, poi_database, default_destination = create_hanoi_network()
 recommendation_service = RecommendationService(router=router, poi_database=poi_database)
 state_machine = TripStateMachine(router=router)
+place_search_service = PlaceSearchService()
 
 _osm_data = None
 _osm_recommender = None
@@ -90,6 +92,34 @@ def get_map_visualizer():
         with open(html_file, "r", encoding="utf-8") as f:
             return HTMLResponse(content=f.read())
     return HTMLResponse("<h3>Visualizer template not found.</h3>", status_code=404)
+
+
+@app.get("/api/v1/places/search")
+async def search_places(
+    q: str = "",
+    network_type: str = "sample",
+    limit: int = 8,
+):
+    """
+    Searches local corridor presets/POIs first, then falls back to Photon/Nominatim
+    for arbitrary Hanoi and Vietnam street addresses.
+    """
+    clamped_limit = max(1, min(limit, 15))
+    local_pois = poi_database
+    if network_type == "osm" and _osm_data is not None:
+        local_pois = _osm_data[1]
+
+    results = await place_search_service.search(
+        q,
+        network_type=network_type,
+        local_pois=local_pois,
+        limit=clamped_limit,
+    )
+    return {
+        "query": q,
+        "network_type": network_type,
+        "results": [item.to_dict() for item in results],
+    }
 
 
 @app.get("/api/v1/map/network")
