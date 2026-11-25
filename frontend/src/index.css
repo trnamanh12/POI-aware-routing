@@ -44,120 +44,116 @@
 }
 
 @layer base {
-  .theme {
-    --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
-  }
   :root {
     color-scheme: dark;
-    --background: #0b0e13;
-    --foreground: #f1f5f9;
-    --card: #11151c;
-    --card-foreground: #f1f5f9;
-    --popover: #11151c;
-    --popover-foreground: #f1f5f9;
+    --font-sans: 'Geist Variable', sans-serif;
+    --font-heading: var(--font-sans);
+
+    --background: #0d1015;
+    --foreground: #f3f6fa;
+    --card: #14181f;
+    --card-foreground: #f3f6fa;
+    --popover: #181d26;
+    --popover-foreground: #f3f6fa;
+    --secondary: #1d232d;
+    --secondary-foreground: #e5ebf3;
+    --muted: #1b2029;
+    --muted-foreground: #9ca6b4;
+    --accent: #232a36;
+    --accent-foreground: #f3f6fa;
+
     --primary: #14b8a6;
     --primary-foreground: #042f2e;
-    --secondary: #181d26;
-    --secondary-foreground: #e2e8f0;
-    --muted: #181d26;
-    --muted-foreground: #94a3b8;
-    --accent: #1e2530;
-    --accent-foreground: #f1f5f9;
+
     --destructive: #f43f5e;
     --destructive-foreground: #fff1f2;
-    --border: rgba(255, 255, 255, 0.09);
-    --input: rgba(255, 255, 255, 0.12);
-    --ring: #14b8a6;
+
+    --border: rgba(255, 255, 255, 0.1);
+    --input: #525b68;
+    --ring: #2dd4bf;
+
+    --radius: 0.75rem;
+    --tap-target: 2.75rem;
+    --panel-bg: rgba(20, 24, 31, 0.94);
+    --panel-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.72);
+
+    --ui-background: var(--card);
+    --ui-foreground: var(--foreground);
+    --ui-muted: var(--secondary);
+    --ui-muted-foreground: var(--muted-foreground);
+    --ui-border: var(--border);
+    --ui-input: var(--input);
+    --ui-primary: var(--primary);
+    --ui-primary-foreground: var(--primary-foreground);
+    --ui-destructive: var(--destructive);
+    --ui-ring: var(--ring);
+    --ui-ring-border: var(--ring);
+    --ui-radius: var(--radius);
+    --ui-spacing: 0.25rem;
+    --ui-font-sans: var(--font-sans);
+
     --chart-1: #14b8a6;
     --chart-2: #38bdf8;
     --chart-3: #f59e0b;
     --chart-4: #10b981;
     --chart-5: #f43f5e;
-    --radius: 0.5rem;
-    --sidebar: #11151c;
-    --sidebar-foreground: #f1f5f9;
+
+    --sidebar: #14181f;
+    --sidebar-foreground: #f3f6fa;
     --sidebar-primary: #14b8a6;
     --sidebar-primary-foreground: #042f2e;
-    --sidebar-accent: #181d26;
-    --sidebar-accent-foreground: #f1f5f9;
-    --sidebar-border: rgba(255, 255, 255, 0.09);
-    --sidebar-ring: #14b8a6;
+    --sidebar-accent: #1d232d;
+    --sidebar-accent-foreground: #f3f6fa;
+    --sidebar-border: rgba(255, 255, 255, 0.1);
+    --sidebar-ring: #2dd4bf;
   }
-  .dark {
-    --background: #0b0e13;
-    --foreground: #f1f5f9;
-    --card: #11151c;
-    --card-foreground: #f1f5f9;
-    --popover: #11151c;
-    --popover-foreground: #f1f5f9;
-    --primary: #14b8a6;
-    --primary-foreground: #042f2e;
-    --secondary: #181d26;
-    --secondary-foreground: #e2e8f0;
-    --muted: #181d26;
-    --muted-foreground: #94a3b8;
-    --accent: #1e2530;
-    --accent-foreground: #f1f5f9;
-    --destructive: #f43f5e;
-    --destructive-foreground: #fff1f2;
-    --border: rgba(255, 255, 255, 0.09);
-    --input: rgba(255, 255, 255, 0.12);
-    --ring: #14b8a6;
-    --chart-1: #14b8a6;
-    --chart-2: #38bdf8;
-    --chart-3: #f59e0b;
-    --chart-4: #10b981;
-    --chart-5: #f43f5e;
-    --sidebar: #11151c;
-    --sidebar-foreground: #f1f5f9;
-    --sidebar-primary: #14b8a6;
-    --sidebar-primary-foreground: #042f2e;
-    --sidebar-accent: #181d26;
-    --sidebar-accent-foreground: #f1f5f9;
-    --sidebar-border: rgba(255, 255, 255, 0.09);
-    --sidebar-ring: #14b8a6;
-  }
+
   * {
     @apply border-border;
   }
+
   body {
     @apply bg-background text-foreground;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
+
   html {
     @apply font-sans;
   }
+
+  :where(button, [role="button"], [role="radio"], [role="option"], input, select, a):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
-/* Leaflet Cockpit Overrides */
 .leaflet-container {
-  background: #0b0e13 !important;
-  font-family: 'Geist Variable', sans-serif;
+  background: var(--background) !important;
+  font-family: var(--font-sans);
 }
 
 .leaflet-bar {
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-radius: 0.5rem !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 0.75rem !important;
   overflow: hidden;
-  box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.65) !important;
+  box-shadow: var(--panel-shadow) !important;
 }
 
 .leaflet-bar a,
 .leaflet-bar a:hover {
-  background-color: rgba(17, 21, 28, 0.94) !important;
-  color: #e2e8f0 !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-  width: 34px !important;
-  height: 34px !important;
-  line-height: 34px !important;
-  font-size: 16px !important;
+  background-color: var(--panel-bg) !important;
+  color: var(--foreground) !important;
+  border-bottom: 1px solid var(--border) !important;
+  width: 44px !important;
+  height: 44px !important;
+  line-height: 44px !important;
+  font-size: 18px !important;
   transition: background-color 150ms cubic-bezier(0.2, 0.8, 0.2, 1), color 150ms ease;
 }
 
 .leaflet-bar a:hover {
-  background-color: #1c222d !important;
-  color: #14b8a6 !important;
+  background-color: var(--accent) !important;
+  color: var(--primary) !important;
 }
 
 .leaflet-bar a:last-child {
@@ -165,19 +161,22 @@
 }
 
 .leaflet-popup-content-wrapper {
-  background: #11151c;
-  color: #f1f5f9;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 0.625rem;
-  box-shadow: 0 20px 30px -10px rgba(0, 0, 0, 0.7);
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: var(--panel-shadow);
 }
 
 .leaflet-popup-tip {
-  background: #11151c;
+  background: var(--card);
 }
 
 .leaflet-popup-close-button {
-  color: #94a3b8 !important;
+  color: var(--muted-foreground) !important;
+  width: 32px !important;
+  height: 32px !important;
+  line-height: 32px !important;
 }
 
 .car-marker {
@@ -232,19 +231,18 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #0b0e13;
+  background: var(--background);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.16);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.28);
 }
 
-/* Modern Web Guidance: Visually Hidden Utility */
 .visually-hidden:where(:not(:focus-within, :active)) {
   position: absolute !important;
   clip-path: inset(50%) !important;
@@ -262,17 +260,16 @@
   top: 0.75rem;
   left: 0.75rem;
   z-index: 9999;
-  background-color: #14b8a6;
-  color: #042f2e;
+  background-color: var(--primary);
+  color: var(--primary-foreground);
   font-weight: 600;
   font-size: 0.875rem;
-  padding: 0.5rem 1rem;
+  padding: 0.625rem 1rem;
   border-radius: 0.5rem;
-  outline: 2px solid #f1f5f9;
+  outline: 2px solid var(--foreground);
   outline-offset: 2px;
 }
 
-/* Automotive Cockpit Voice Wave Animation */
 @keyframes voice-wave {
   0%, 100% {
     transform: scaleY(0.25);
