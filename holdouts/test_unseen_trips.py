@@ -197,3 +197,29 @@ def test_holdout_cancel_waypoint_retains_terminal_destination():
     assert cancel_res.transition_event == TransitionEvent.WAYPOINT_CANCELLED
     assert sm.sessions["H_CANCEL"].active_waypoint is None
     assert sm.sessions["H_CANCEL"].verify_destination_integrity() is True
+
+
+def test_holdout_gemini_parser_exception_falls_back_cleanly(monkeypatch):
+    """
+    Holdout Scenario H-05: Gemini API is configured with a key, client initializes,
+    but live network call throws TimeoutError. Parser MUST silently degrade to deterministic
+    TextQueryParser without crashing the request pipeline.
+    """
+    from models.poi import POICategory
+    from models.query import TextQuery, TripContext
+    from services.gemini_parser import GeminiQueryParser
+
+    class BrokenModels:
+        def generate_content(self, **kwargs):
+            raise TimeoutError("Simulated Google AI Studio network timeout")
+
+    class BrokenClient:
+        models = BrokenModels()
+
+    parser = GeminiQueryParser(api_key="dummy-key")
+    parser._client = BrokenClient()
+
+    res = parser.parse(TextQuery(text="Quán ăn ngon cho gia đình dưới 12 phút"))
+    assert res.category == POICategory.RESTAURANT
+    assert res.trip_context == TripContext.LEISURE_TRIP
+    assert res.max_acceptable_detour_sec == 720.0

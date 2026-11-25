@@ -190,6 +190,48 @@ SLICE_MUTANTS: Dict[str, List[Dict[str, str]]] = {
             "replace": "# Terminal sink guard (Spec §4.1.3)\n        if False and session.state == TripState.TRIP_COMPLETED:"
         }
     ],
+    "slice5_transport_ingest": [
+        {
+            "id": "MUT-S5-01-BREAK-MINUTE-MULTIPLIER",
+            "name": "Return minutes instead of seconds in TextQueryParser",
+            "description": "Drops * 60.0 conversion on detour minute regex match",
+            "target_file": "services/query_parser.py",
+            "find": "max_detour = float(minute_match.group(1)) * 60.0",
+            "replace": "max_detour = float(minute_match.group(1))"
+        },
+        {
+            "id": "MUT-S5-02-BREAK-GEMINI-OFFLINE-FALLBACK",
+            "name": "Return unparsed raw_query when Gemini API key is absent",
+            "description": "Bypasses TextQueryParser.parse fallback in GeminiQueryParser",
+            "target_file": "services/gemini_parser.py",
+            "find": "if not self.is_ai_enabled:\n            return TextQueryParser.parse(raw_query)",
+            "replace": "if not self.is_ai_enabled:\n            return raw_query"
+        },
+        {
+            "id": "MUT-S5-03-DROP-WRAPPED-WS-PAYLOAD",
+            "name": "Ignore wrapped 'payload' envelope in WebSocket handler",
+            "description": "Breaks wrapped payload unwrapping in main.py",
+            "target_file": "main.py",
+            "find": 'if isinstance(data, dict) and "payload" in data and isinstance(data["payload"], dict):\n                frame_payload = data["payload"]',
+            "replace": 'if False and isinstance(data, dict) and "payload" in data and isinstance(data["payload"], dict):\n                frame_payload = data["payload"]'
+        },
+        {
+            "id": "MUT-S5-04-DISABLE-ACCEPT-422-GUARD",
+            "name": "Return 200/500 instead of 422 when POI is omitted in accept_waypoint",
+            "description": "Disables 422 HTTPException guard in main.py",
+            "target_file": "main.py",
+            "find": 'if poi is None:\n        raise HTTPException(status_code=422, detail="Either selected_poi or waypoint must be provided.")',
+            "replace": 'if False and poi is None:\n        raise HTTPException(status_code=422, detail="Either selected_poi or waypoint must be provided.")'
+        },
+        {
+            "id": "MUT-S5-05-DROP-WS-UNKNOWN-SESSION-ERROR",
+            "name": "Silently swallow unknown trip_id in WebSocket telemetry",
+            "description": "Suppresses structured ERROR frame on KeyError in main.py",
+            "target_file": "main.py",
+            "find": '                except KeyError:\n                    await websocket.send_json({\n                        "type": "ERROR",',
+            "replace": '                except KeyError:\n                    pass\n                    if False: await websocket.send_json({\n                        "type": "ERROR",'
+        }
+    ],
 }
 
 
@@ -240,32 +282,45 @@ def run_mutation_pass(slice_id: str, contract_test_file: str) -> Dict[str, Any]:
         with tempfile.TemporaryDirectory() as tmp_dir:
             tmp_root = Path(tmp_dir)
             
-            # Copy codebase into temporary directory (excluding venv/git/caches)
+            # Copy Python codebase into temporary directory (skip large binary/asset dirs)
             shutil.copytree(
                 ROOT_DIR,
                 tmp_root / "project",
-                ignore=shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache", "node_modules", ".venv")
+                ignore=shutil.ignore_patterns(
+                    ".git", "__pycache__", ".pytest_cache", "node_modules",
+                    ".venv", "data", "frontend", ".ua", ".import_linter_cache"
+                )
             )
+            if (ROOT_DIR / "data").exists():
+                os.symlink(ROOT_DIR / "data", tmp_root / "project" / "data")
             
             # Write mutated file inside temp copy
             temp_target = tmp_root / "project" / rel_target
             with open(temp_target, "w", encoding="utf-8") as f:
                 f.write(mutated_code)
 
-            # Execute pytest inside temp copy
-            res = subprocess.run(
-                [sys.executable, "-m", "pytest", contract_test_file, "-v", "--tb=line"],
-                cwd=tmp_root / "project",
-                capture_output=True,
-                text=True,
-                env={**os.environ, "PYTHONPATH": str(tmp_root / "project")}
-            )
+            # Execute pytest inside temp copy with timeout to catch deadlocks/infinite loops
+            try:
+                res = subprocess.run(
+                    [sys.executable, "-m", "pytest", contract_test_file, "-v", "--tb=line"],
+                    cwd=tmp_root / "project",
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
+                    env={**os.environ, "PYTHONPATH": str(tmp_root / "project")}
+                )
+                returncode = res.returncode
+                stderr_snippet = res.stderr[:300] if res.stderr else res.stdout[:300]
+            except subprocess.TimeoutExpired:
+                returncode = 124
+                stderr_snippet = "TimeoutExpired (20s): mutant induced deadlock or infinite loop"
 
-            # If pytest returns non-zero, the mutant was KILLED (Good!)
+            # If pytest returns non-zero (or times out), the mutant was KILLED (Good!)
             # If pytest returns 0, the mutant SURVIVED (Blind spot in test!)
-            if res.returncode != 0:
+            if returncode != 0:
                 status = "KILLED"
-                print(f"[+] {m_id}: KILLED (Exit code {res.returncode}) - {m['name']}")
+                reason = "Timeout/Deadlock" if returncode == 124 else f"Exit code {returncode}"
+                print(f"[+] {m_id}: KILLED ({reason}) - {m['name']}")
             else:
                 status = "SURVIVED"
                 print(f"[-] {m_id}: SURVIVED (Exit code 0) - {m['name']} <-- TEST BLIND SPOT!")
@@ -275,8 +330,8 @@ def run_mutation_pass(slice_id: str, contract_test_file: str) -> Dict[str, Any]:
                 "name": m["name"],
                 "description": m["description"],
                 "status": status,
-                "exit_code": res.returncode,
-                "stderr_snippet": res.stderr[:300] if res.stderr else res.stdout[:300]
+                "exit_code": returncode,
+                "stderr_snippet": stderr_snippet
             })
 
     total = len(results)
