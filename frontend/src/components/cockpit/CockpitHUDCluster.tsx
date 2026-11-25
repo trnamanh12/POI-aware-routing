@@ -84,8 +84,8 @@ export const CockpitHUDCluster: React.FC<CockpitHUDClusterProps> = ({
       aria-label="Thông số buồng lái thời gian thực"
       className={`pointer-events-auto absolute bottom-3 left-3 z-20 flex max-w-[calc(100%-4.75rem)] flex-wrap items-center gap-3 rounded-xl border border-border bg-[var(--panel-bg)] px-4 py-2.5 shadow-2xl backdrop-blur-md transition-[left] duration-200 ${
         leftPanelOpen
-          ? 'lg:left-[388px] lg:max-w-[calc(100%-29rem)] xl:left-1/2 xl:-translate-x-1/2 xl:max-w-[calc(100%-30rem)]'
-          : 'lg:left-1/2 lg:-translate-x-1/2'
+          ? 'lg:left-[388px] lg:max-w-[calc(100%-29rem)]'
+          : 'lg:left-1/2 lg:-translate-x-1/2 lg:max-w-[calc(100%-9rem)]'
       }`}
     >
       <div className="flex items-baseline gap-1.5 border-r border-border pr-3">

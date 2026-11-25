@@ -82,6 +82,14 @@ describe('In-Route Cockpit UI & Agent Readiness', () => {
     const agent = createAgent();
     render(<App />);
 
+    await waitFor(() => {
+      expect(vi.mocked(fetch)).toHaveBeenCalledWith('/api/v1/map/network?network_type=sample');
+    });
+    const initialPlanCalls = vi
+      .mocked(fetch)
+      .mock.calls.filter(([input]) => String(input).includes('/api/v1/route/plan'));
+    expect(initialPlanCalls).toHaveLength(0);
+
     const components = agent
       .snapshot()
       .filter((entry) => !entry.offPage && entry.component !== 'more');

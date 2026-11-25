@@ -197,13 +197,11 @@ export function App() {
   const [isDriving, setIsDriving] = useState<boolean>(false);
   const [speedKmh, setSpeedKmh] = useState<number>(60);
   const [simRate, setSimRate] = useState<SimRate>(2);
-  const [carPosition, setCarPosition] = useState<LatLngTuple | null>([
-    START_PRESETS.S_VINHTUY.latitude,
-    START_PRESETS.S_VINHTUY.longitude,
-  ]);
+  const [carPosition, setCarPosition] = useState<LatLngTuple | null>(null);
   const [carHeading, setCarHeading] = useState<number>(80.0);
   const [simStatusLabel, setSimStatusLabel] =
     useState<SimulationStatusLabel>('CHỜ XUẤT PHÁT');
+  const [hasPlannedRoute, setHasPlannedRoute] = useState<boolean>(false);
 
   const [leftPanelOpen, setLeftPanelOpen] = useState<boolean>(true);
   const [auditOpen, setAuditOpen] = useState<boolean>(() =>
@@ -420,6 +418,7 @@ export function App() {
           setNavigationPlan(null);
           setShowFloatingCard(false);
           setHasBackendSession(false);
+          setHasPlannedRoute(true);
 
           const initialHeading =
             coords.length >= 2
@@ -447,14 +446,16 @@ export function App() {
     [startCoord, destCoord, networkType, logEvent, toaster]
   );
 
-  const loadNetworkAndRoute = useCallback(
-    async (netType: NetworkType) => {
+  const loadNetwork = useCallback(
+    async (netType: NetworkType, planRoute = false) => {
       try {
         const res = await fetch(`/api/v1/map/network?network_type=${netType}`);
         const data = (await res.json()) as MapNetworkResponse;
         setEdges(data.edges ?? []);
         setPois(data.pois ?? []);
-        await computeAndDrawInitialRoute(startCoord, destCoord, netType);
+        if (planRoute) {
+          await computeAndDrawInitialRoute(startCoord, destCoord, netType);
+        }
       } catch (err) {
         console.error('Network load error:', err);
         logEvent('Không thể tải dữ liệu mạng lưới từ /api/v1/map/network.');
@@ -465,7 +466,7 @@ export function App() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void loadNetworkAndRoute('sample');
+      void loadNetwork('sample', false);
     }, 0);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -677,10 +678,10 @@ export function App() {
   const handleSwitchNetwork = useCallback(
     (nextNet: NetworkType) => {
       setNetworkType(nextNet);
-      void loadNetworkAndRoute(nextNet);
+      void loadNetwork(nextNet, hasPlannedRoute);
       toaster.info(nextNet === 'osm' ? 'Mạng lưới OSM Quốc Gia' : 'Mạng lưới Hà Nội Corridor');
     },
-    [loadNetworkAndRoute, toaster]
+    [loadNetwork, hasPlannedRoute, toaster]
   );
 
   const handleExecuteQuery = useCallback(
@@ -1079,13 +1080,40 @@ export function App() {
               </Select>
             </Field>
 
-            <Button
-              onClick={() => void computeAndDrawInitialRoute()}
-              className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg border border-input bg-secondary text-[13px] font-medium text-foreground transition-colors hover:bg-accent"
-            >
-              <RefreshCw className="mr-2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              <span>Tính lại tuyến S → D</span>
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={() => void computeAndDrawInitialRoute()}
+                className="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border border-input bg-secondary text-[13px] font-medium text-foreground transition-colors hover:bg-accent"
+              >
+                <RefreshCw className="mr-2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                <span>{hasPlannedRoute ? 'Tính lại tuyến S → D' : 'Vẽ tuyến S → D'}</span>
+              </Button>
+
+              {hasPlannedRoute && (
+                <Button
+                  onClick={() => {
+                    setIsDriving(false);
+                    setHasPlannedRoute(false);
+                    setInitialRoute([]);
+                    setLeg1Route([]);
+                    setLeg2Route([]);
+                    setActivePath([]);
+                    setPathIndex(0);
+                    setCarPosition(null);
+                    setSelectedPoi(null);
+                    setNavigationPlan(null);
+                    setShowFloatingCard(false);
+                    setSimStatusLabel('CHỜ XUẤT PHÁT');
+                    logEvent('Đã xóa tuyến đường khỏi bản đồ.');
+                  }}
+                  aria-label="Xóa tuyến đường khỏi bản đồ"
+                  title="Xóa tuyến đường khỏi bản đồ"
+                  className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-input bg-secondary text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              )}
+            </div>
           </div>
         </section>
 
@@ -1201,6 +1229,7 @@ export function App() {
       destCoord,
       destPresetKey,
       handleDestPresetChange,
+      hasPlannedRoute,
       computeAndDrawInitialRoute,
       speedKmh,
       handleToggleDrive,
@@ -1213,6 +1242,7 @@ export function App() {
       isSpeedLocked,
       handleExecuteQuery,
       ttsMessage,
+      logEvent,
     ]
   );
 
@@ -1382,8 +1412,8 @@ export function App() {
         <NavigationMap
           edges={edges}
           pois={pois}
-          startCoord={startCoord}
-          destCoord={destCoord}
+          startCoord={hasPlannedRoute || clickPickState === 'dest' ? startCoord : null}
+          destCoord={hasPlannedRoute ? destCoord : null}
           initialRoute={initialRoute}
           leg1Route={leg1Route}
           leg2Route={leg2Route}
@@ -1393,6 +1423,7 @@ export function App() {
           progressPct={progressPct}
           selectedPoi={selectedPoi}
           clickPickState={clickPickState}
+          rightPanelOpen={isDesktop && auditOpen}
           onMapClickPick={handleMapClickPick}
         />
 
