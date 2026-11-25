@@ -1,13 +1,40 @@
+import { Button as UiButton } from '@ui-sdk/react/button';
+import { Field, FieldLabel } from '@ui-sdk/react/field';
+import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from '@ui-sdk/react/segmented-control';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectItemIndicator,
+  SelectTrigger,
+  SelectValue,
+} from '@ui-sdk/react/select';
+import {
+  Slider,
+  SliderControl,
+  SliderIndicator,
+  SliderThumb,
+  SliderTrack,
+} from '@ui-sdk/react/slider';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
+  ChevronDown,
+  ClipboardCheck,
   Download,
+  Map as MapIcon,
   MapPin,
   Pause,
   Play,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
+  SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
 import { AcousticVoiceAssistant } from '@/components/cockpit/AcousticVoiceAssistant';
@@ -16,12 +43,8 @@ import { CockpitHUDCluster } from '@/components/cockpit/CockpitHUDCluster';
 import { QueryInputBar } from '@/components/cockpit/QueryInputBar';
 import { RecommendationCard } from '@/components/cockpit/RecommendationCard';
 import { NavigationMap } from '@/components/map/NavigationMap';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { Separator } from '@/components/ui/separator';
-import { Slider } from '@/components/ui/slider';
 import { useTelemetryWebSocket } from '@/hooks/useTelemetryWebSocket';
 import {
   computeBearing,
@@ -79,7 +102,20 @@ const DEST_PRESETS: Record<string, NamedCoordinate> = {
   },
 };
 
+const START_PRESET_ITEMS = [
+  { value: 'S_VINHTUY', label: 'Nút giao Vĩnh Tuy / Cổ Linh' },
+  { value: 'S_AEON', label: 'Khu vực Aeon Mall Long Biên' },
+  { value: 'S_COLINH_MID', label: 'Đường Cổ Linh (Trạm Petrolimex)' },
+];
+
+const DEST_PRESET_ITEMS = [
+  { value: 'D_VINUNI', label: 'Đại học VinUniversity Ocean Park' },
+  { value: 'D_OCEANPARK_GATE', label: 'Cổng chào Vinhomes Ocean Park 1' },
+];
+
 const SIM_RATES: SimRate[] = [1, 2, 5, 10];
+
+type MobilePane = 'map' | 'controls' | 'audit';
 
 export function App() {
   const [networkType, setNetworkType] = useState<NetworkType>('sample');
@@ -109,6 +145,11 @@ export function App() {
   const [simStatusLabel, setSimStatusLabel] =
     useState<SimulationStatusLabel>('CHỜ XUẤT PHÁT');
 
+  const [auditOpen, setAuditOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1280 : true
+  );
+  const [mobilePane, setMobilePane] = useState<MobilePane>('map');
+
   const [tripId] = useState<string>(() => `TRIP_SIM_${Date.now()}`);
   const [hasBackendSession, setHasBackendSession] = useState<boolean>(false);
   const [selectedPoi, setSelectedPoi] = useState<SelectedPOI | null>(null);
@@ -130,7 +171,7 @@ export function App() {
     longitude: number;
   } | null>(null);
   const [ttsMessage, setTtsMessage] = useState<string>(
-    'Hành trình sẵn sàng. Nhấn BẮT ĐẦU LÁI XE để khởi hành từ Vĩnh Tuy về VinUniversity Ocean Park.'
+    'Hành trình sẵn sàng. Nhấn Bắt đầu lái xe để khởi hành từ Vĩnh Tuy về VinUniversity Ocean Park.'
   );
 
   const [logs, setLogs] = useState<LogEntry[]>(() => [
@@ -208,7 +249,7 @@ export function App() {
     tripId: networkType === 'osm' ? `${tripId}_OSM` : tripId,
     enabled: true,
     onNotification: (msg, _state, meta) => {
-      logEvent(`📡 WS State Machine: ${msg}`);
+      logEvent(`WS State Machine: ${msg}`);
       if (
         meta?.transitionEvent === 'MISSED_WAYPOINT_SKIPPED' ||
         meta?.transientState === 'MISSED_WAYPOINT_HANDLER'
@@ -249,7 +290,7 @@ export function App() {
           if (!selectedPoiRef.current) {
             setShowFloatingCard(false);
           }
-          logEvent('⏱️ Recommendation card auto-dismissed after 15s (T-06).');
+          logEvent('Thẻ gợi ý tự động đóng sau 15 giây (T-06).');
           return 0;
         }
         return prev - 1;
@@ -258,7 +299,7 @@ export function App() {
     return () => window.clearInterval(interval);
   }, [recommendationActive, logEvent]);
 
-  // 1Hz WebSocket telemetry heartbeat while driving & session is active
+  // 1Hz WebSocket telemetry heartbeat while driving
   useEffect(() => {
     if (!isDriving) return;
     const intervalId = window.setInterval(() => {
@@ -287,7 +328,7 @@ export function App() {
       dest: NamedCoordinate = destCoord,
       netType: NetworkType = networkType
     ) => {
-      logEvent(`Đang tìm đường đi tối ưu từ ${start.name} tới ${dest.name}...`);
+      logEvent(`Đang tính tuyến tối ưu từ ${start.name} tới ${dest.name}...`);
       try {
         const res = await fetch('/api/v1/route/plan', {
           method: 'POST',
@@ -320,15 +361,15 @@ export function App() {
           setSimStatusLabel('CHỜ XUẤT PHÁT');
 
           logEvent(
-            `✅ Đã thiết lập xong lộ trình ban đầu: ${(data.distance_meters / 1000).toFixed(2)} km | Thời gian dự kiến: ${(data.duration_sec / 60).toFixed(1)} phút.`
+            `Tuyến ban đầu sẵn sàng: ${(data.distance_meters / 1000).toFixed(2)} km · ${(data.duration_sec / 60).toFixed(1)} phút.`
           );
           setTtsMessage(
-            `Lộ trình từ ${start.name} về ${dest.name} đã sẵn sàng. Hãy bấm BẮT ĐẦU LÁI XE.`
+            `Lộ trình từ ${start.name} về ${dest.name} đã sẵn sàng. Nhấn Bắt đầu lái xe.`
           );
         }
       } catch (err) {
         console.error('Initial route calculation failed:', err);
-        logEvent('⚠️ Không thể kết nối API /api/v1/route/plan.');
+        logEvent('Không thể kết nối API /api/v1/route/plan.');
       }
     },
     [startCoord, destCoord, networkType, logEvent]
@@ -344,7 +385,7 @@ export function App() {
         await computeAndDrawInitialRoute(startCoord, destCoord, netType);
       } catch (err) {
         console.error('Network load error:', err);
-        logEvent('⚠️ Không thể tải dữ liệu bản đồ từ /api/v1/map/network.');
+        logEvent('Không thể tải dữ liệu mạng lưới từ /api/v1/map/network.');
       }
     },
     [computeAndDrawInitialRoute, startCoord, destCoord, logEvent]
@@ -369,10 +410,8 @@ export function App() {
       if (curIdx >= path.length - 1) {
         setIsDriving(false);
         setSimStatusLabel('ĐÃ TỚI ĐÍCH (D)');
-        logEvent('🎉 Chúc mừng! Xe đã hoàn thành chuyến đi và cập bến đích an toàn.');
-        setTtsMessage(
-          `Bạn đã đến đích ${destCoordRef.current.name}. Chuyến đi kết thúc an toàn!`
-        );
+        logEvent('Xe đã đến đích an toàn.');
+        setTtsMessage(`Bạn đã đến đích ${destCoordRef.current.name}. Chuyến đi hoàn tất.`);
         return;
       }
 
@@ -400,15 +439,15 @@ export function App() {
           setSelectedPoi((prev) => (prev ? { ...prev, arrived: true } : prev));
           setIsDriving(false);
           setSimStatusLabel('ĐANG Ở TRẠM DỪNG');
-          logEvent(`⛽ ĐÃ ĐẾN ĐIỂM DỪNG: ${poi.name}. Xe dừng đổ xăng/sạc điện 3 giây...`);
-          setTtsMessage(`Bạn đã tới ${poi.name}. Tạm dừng hành trình...`);
+          logEvent(`Đã tới trạm dừng: ${poi.name}. Dừng 3 giây trước khi đi tiếp...`);
+          setTtsMessage(`Bạn đã tới ${poi.name}. Tạm dừng hành trình.`);
 
           if (waypointPauseTimerRef.current !== null) {
             window.clearTimeout(waypointPauseTimerRef.current);
           }
           waypointPauseTimerRef.current = window.setTimeout(() => {
-            logEvent('🟢 Đã xong tại điểm dừng! Tự động tiếp tục chặng 2 về đích...');
-            setTtsMessage(`Tiếp tục hành trình về đích cuối cùng: ${destCoordRef.current.name}.`);
+            logEvent('Hoàn tất tại trạm dừng. Tiếp tục chặng 2 về đích.');
+            setTtsMessage(`Tiếp tục hành trình về đích cuối: ${destCoordRef.current.name}.`);
             setSimStatusLabel('ĐANG LÁI XE');
             setIsDriving(true);
           }, 3000);
@@ -427,31 +466,7 @@ export function App() {
     };
   }, []);
 
-  // Global Keyboard Shortcuts: [Space] Drive/Pause, [R] Reset Trip
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const activeEl = document.activeElement;
-      const isInputFocused =
-        activeEl?.tagName === 'INPUT' ||
-        activeEl?.tagName === 'TEXTAREA' ||
-        activeEl?.tagName === 'SELECT';
-
-      if (!isInputFocused) {
-        if (e.code === 'Space') {
-          e.preventDefault();
-          handleToggleDrive();
-        } else if (e.key === 'r' || e.key === 'R') {
-          e.preventDefault();
-          handleResetTrip();
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isDriving, activePath.length]);
-
-  const handleToggleDrive = () => {
+  const handleToggleDrive = useCallback(() => {
     if (activePath.length < 2) return;
     if (isDriving) {
       setIsDriving(false);
@@ -459,11 +474,11 @@ export function App() {
     } else {
       setIsDriving(true);
       setSimStatusLabel('ĐANG LÁI XE');
-      logEvent('🚀 Xe bắt đầu lăn bánh từ vị trí hiện tại...');
+      logEvent('Xe bắt đầu di chuyển từ vị trí hiện tại.');
     }
-  };
+  }, [activePath.length, isDriving, logEvent]);
 
-  const handleResetTrip = () => {
+  const handleResetTrip = useCallback(() => {
     if (waypointPauseTimerRef.current !== null) {
       window.clearTimeout(waypointPauseTimerRef.current);
       waypointPauseTimerRef.current = null;
@@ -494,7 +509,31 @@ export function App() {
     }
     setSimStatusLabel('CHỜ XUẤT PHÁT');
     logEvent('Đã đặt lại xe về vị trí xuất phát (S).');
-  };
+  }, [initialRoute, logEvent]);
+
+  // Global Keyboard Shortcuts: [Space] Drive/Pause, [R] Reset Trip
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const activeEl = document.activeElement;
+      const isInputFocused =
+        activeEl?.tagName === 'INPUT' ||
+        activeEl?.tagName === 'TEXTAREA' ||
+        activeEl?.tagName === 'SELECT';
+
+      if (!isInputFocused) {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          handleToggleDrive();
+        } else if (e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          handleResetTrip();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleToggleDrive, handleResetTrip]);
 
   const handleMapClickPick = useCallback(
     (lat: number, lng: number) => {
@@ -502,24 +541,20 @@ export function App() {
         const nextStart: NamedCoordinate = {
           latitude: lat,
           longitude: lng,
-          name: 'Tùy chọn trên bản đồ (S)',
+          name: 'Điểm chọn trên bản đồ (S)',
         };
         setStartCoord(nextStart);
         setClickPickState('dest');
-        logEvent(
-          `Đã chọn Điểm S (${lat.toFixed(4)}, ${lng.toFixed(4)}). Hãy click tiếp để chọn Điểm Đích (D)...`
-        );
+        logEvent(`Đã đặt S (${lat.toFixed(4)}, ${lng.toFixed(4)}). Nhấp tiếp để chọn Đích D.`);
       } else if (clickPickState === 'dest') {
         const nextDest: NamedCoordinate = {
           latitude: lat,
           longitude: lng,
-          name: 'Tùy chọn trên bản đồ (D)',
+          name: 'Điểm chọn trên bản đồ (D)',
         };
         setDestCoord(nextDest);
         setClickPickState(null);
-        logEvent(
-          `Đã chọn Điểm D (${lat.toFixed(4)}, ${lng.toFixed(4)}). Đang tính toán đường đi...`
-        );
+        logEvent(`Đã đặt D (${lat.toFixed(4)}, ${lng.toFixed(4)}). Đang tính tuyến đường...`);
         void computeAndDrawInitialRoute(startCoord, nextDest, networkType);
       }
     },
@@ -531,7 +566,8 @@ export function App() {
       setClickPickState(null);
     } else {
       setClickPickState('start');
-      logEvent('Chế độ chọn điểm: Click chuột lên bản đồ để đặt Điểm Xuất Phát (S)');
+      setMobilePane('map');
+      logEvent('Chế độ chọn điểm: nhấp lên bản đồ để đặt Điểm xuất phát (S).');
     }
   };
 
@@ -567,9 +603,9 @@ export function App() {
     setIsQuerying(true);
 
     logEvent(
-      `🗣️ TÀI XẾ RA LỆNH: "${queryText}" tại tọa độ (${currentPos[0].toFixed(5)}, ${currentPos[1].toFixed(5)})`
+      `Lệnh: "${queryText}" tại (${currentPos[0].toFixed(5)}, ${currentPos[1].toFixed(5)})`
     );
-    setTtsMessage('Đang quét trạm dừng tiện đường phía trước mũi xe...');
+    setTtsMessage('Đang tìm trạm dừng phù hợp phía trước...');
 
     const payload: RecommendPOIRequest = {
       trip_id: networkType === 'osm' ? `${tripId}_OSM` : tripId,
@@ -616,17 +652,18 @@ export function App() {
         setShowFloatingCard(true);
         setHasBackendSession(true);
         setTtsMessage(data.text_notification);
+        setMobilePane('map');
 
         logEvent(
-          `✅ TRỢ LÝ ẢO GỢI Ý: ${selected.name} (+${(selected.detour_seconds / 60).toFixed(1)} phút detour). Chờ ADD STOP (15s)...`
+          `Gợi ý: ${selected.name} (+${(selected.detour_seconds / 60).toFixed(1)} phút). Chờ xác nhận (15s).`
         );
       } else {
-        logEvent(`⚠️ Trợ lý ảo phản hồi: ${data.text_notification}`);
+        logEvent(`Phản hồi: ${data.text_notification}`);
         setTtsMessage(data.text_notification);
       }
     } catch (err) {
       console.error('In-flight reroute error:', err);
-      logEvent('⚠️ Lỗi kết nối API /api/v1/recommend.');
+      logEvent('Lỗi kết nối API /api/v1/recommend.');
     } finally {
       setIsQuerying(false);
     }
@@ -656,7 +693,7 @@ export function App() {
         }
       );
       if (!res.ok) {
-        logEvent(`⚠️ Không thể thêm điểm dừng (${res.status}).`);
+        logEvent(`Không thể thêm điểm dừng (${res.status}).`);
         return;
       }
       const stateUpdate = (await res.json()) as TelemetryWSIncoming;
@@ -677,10 +714,10 @@ export function App() {
       setActivePath([...leg1Coords, ...leg2Coords]);
       setPathIndex(0);
 
-      logEvent(`✅ ADD STOP: Đã chèn ${candidate.name} vào lộ trình (NAVIGATING_LEG_1).`);
+      logEvent(`Đã chèn ${candidate.name} vào lộ trình (Chặng 1).`);
     } catch (err) {
       console.error('Accept waypoint error:', err);
-      logEvent('⚠️ Lỗi kết nối API /waypoint/accept.');
+      logEvent('Lỗi kết nối API /waypoint/accept.');
     }
   };
 
@@ -691,7 +728,7 @@ export function App() {
         { method: 'POST' }
       );
       if (!res.ok) {
-        logEvent(`⚠️ Không thể hủy điểm dừng (${res.status}).`);
+        logEvent(`Không thể hủy điểm dừng (${res.status}).`);
         return;
       }
       const stateUpdate = (await res.json()) as TelemetryWSIncoming;
@@ -713,11 +750,11 @@ export function App() {
       }
       if (stateUpdate.notification) {
         setTtsMessage(stateUpdate.notification);
-        logEvent(`🛑 ${stateUpdate.notification}`);
+        logEvent(stateUpdate.notification);
       }
     } catch (err) {
       console.error('Cancel waypoint error:', err);
-      logEvent('⚠️ Lỗi kết nối API /waypoint/cancel.');
+      logEvent('Lỗi kết nối API /waypoint/cancel.');
     }
   };
 
@@ -744,7 +781,7 @@ export function App() {
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
-    logEvent('📁 Đã xuất test case thành file JSON thành công!');
+    logEvent('Đã xuất test case JSON.');
   };
 
   const speedMps = speedKmh / 3.6;
@@ -755,260 +792,295 @@ export function App() {
     activePath.length > 1 ? Math.round((pathIndex / (activePath.length - 1)) * 100) : 0;
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-zinc-950 text-zinc-100">
+    <div className="flex h-full flex-col overflow-hidden bg-[#0b0e13] text-slate-100">
       <CockpitHeader
         startName={startCoord.name}
         destName={destCoord.name}
-        speedKmh={speedKmh}
-        headingDeg={carHeading}
         simStatusLabel={simStatusLabel}
         backendTripState={backendTripState}
         terminalDestinationIntact={terminalDestinationIntact}
         wsStatus={wsStatus}
         networkType={networkType}
+        auditOpen={auditOpen}
+        logCount={logs.length}
+        onToggleAudit={() => setAuditOpen((v) => !v)}
         onSwitchNetwork={handleSwitchNetwork}
       />
 
       <div className="relative flex flex-1 overflow-hidden">
-        {/* LEFT PANEL: COCKPIT SETUP & LIVE CONTROLS */}
-        <aside className="z-20 flex w-96 shrink-0 flex-col overflow-y-auto border-r border-zinc-800 bg-zinc-950/95 shadow-2xl">
-          <div className="space-y-4 p-4">
-            {/* 1. CHỌN ĐIỂM S VÀ D */}
-            <Card className="gap-2.5 border-zinc-800 bg-zinc-900/50 py-3 ring-zinc-800">
-              <CardHeader className="flex flex-row items-center justify-between px-3.5 pb-0">
-                <CardTitle className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-200">
-                  <MapPin className="h-3.5 w-3.5 text-emerald-400" />
-                  <span>1. Thiết Lập Điểm S và D</span>
-                </CardTitle>
-                <Button
-                  size="xs"
-                  variant={clickPickState ? 'default' : 'outline'}
-                  onClick={handleToggleClickPick}
-                  className={
-                    clickPickState
-                      ? 'animate-pulse bg-amber-600 text-[10px] font-bold text-white hover:bg-amber-500'
-                      : 'border-blue-500/30 bg-blue-600/15 text-[10px] text-blue-400 hover:bg-blue-600/30'
-                  }
+        {/* LEFT CONTROL RAIL */}
+        <aside
+          className={`${
+            mobilePane === 'controls' ? 'flex w-full' : 'hidden'
+          } lg:flex lg:w-[344px] xl:w-[360px] shrink-0 flex-col overflow-y-auto border-r border-white/[0.08] bg-[#11151c]`}
+        >
+          {/* Section 1: Route Setup */}
+          <section className="space-y-3 border-b border-white/[0.08] p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-xs font-semibold text-slate-200">
+                <MapPin className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+                <span>Tuyến đường (S → D)</span>
+              </h2>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={handleToggleClickPick}
+                className={
+                  clickPickState
+                    ? 'h-7 border-amber-500/50 bg-amber-500/15 px-2.5 text-[11px] font-medium text-amber-200 hover:bg-amber-500/25'
+                    : 'h-7 border-white/[0.1] bg-[#171c25] px-2.5 text-[11px] font-medium text-slate-300 hover:bg-[#1e2530] hover:text-slate-100'
+                }
+              >
+                {clickPickState === 'start'
+                  ? 'Đang chọn S...'
+                  : clickPickState === 'dest'
+                    ? 'Đang chọn D...'
+                    : 'Chọn trên bản đồ'}
+              </Button>
+            </div>
+
+            <div className="space-y-2.5">
+              <Field>
+                <div className="mb-1 flex items-center justify-between text-[11px]">
+                  <FieldLabel className="flex items-center gap-1.5 text-slate-300">
+                    <span className="inline-block h-2 w-2 rounded-full bg-emerald-400" />
+                    <span>Điểm xuất phát (S)</span>
+                  </FieldLabel>
+                  <span className="font-mono text-[10px] tabular-nums text-slate-400">
+                    {startCoord.latitude.toFixed(4)}, {startCoord.longitude.toFixed(4)}
+                  </span>
+                </div>
+                <Select
+                  items={START_PRESET_ITEMS}
+                  value={startPresetKey}
+                  onValueChange={(next) => {
+                    if (next) handleStartPresetChange(next);
+                  }}
                 >
-                  {clickPickState === 'start'
-                    ? 'Click chọn S trước...'
-                    : clickPickState === 'dest'
-                      ? 'Click chọn D...'
-                      : 'Click chọn trên map'}
-                </Button>
-              </CardHeader>
-
-              <CardContent className="space-y-2.5 px-3.5">
-                <div>
-                  <div className="mb-1 flex justify-between text-[11px] text-zinc-400">
-                    <span className="flex items-center gap-1.5">
-                      <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-                      Điểm Bắt Đầu (S):
-                    </span>
-                    <span className="font-mono text-[10px] text-zinc-300">
-                      {startCoord.latitude.toFixed(5)}, {startCoord.longitude.toFixed(5)}
-                    </span>
-                  </div>
-                  <select
-                    value={startPresetKey}
-                    onChange={(e) => handleStartPresetChange(e.target.value)}
-                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 p-2 text-xs font-medium text-zinc-200 focus:border-blue-500 focus:outline-none"
-                  >
-                    <option value="S_VINHTUY">Nút giao Vĩnh Tuy / Cổ Linh (Mặc định)</option>
-                    <option value="S_AEON">Khu vực Aeon Mall Long Biên</option>
-                    <option value="S_COLINH_MID">Đường Cổ Linh (Gần trạm xăng Petrolimex)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <div className="mb-1 flex justify-between text-[11px] text-zinc-400">
-                    <span className="flex items-center gap-1.5">
-                      <span className="inline-block h-2 w-2 rounded-full bg-rose-500" />
-                      Điểm Đích (D):
-                    </span>
-                    <span className="font-mono text-[10px] text-zinc-300">
-                      {destCoord.latitude.toFixed(5)}, {destCoord.longitude.toFixed(5)}
-                    </span>
-                  </div>
-                  <select
-                    value={destPresetKey}
-                    onChange={(e) => handleDestPresetChange(e.target.value)}
-                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 p-2 text-xs font-medium text-zinc-200 focus:border-blue-500 focus:outline-none"
-                  >
-                    <option value="D_VINUNI">Cổng chính Đại học VinUniversity Ocean Park</option>
-                    <option value="D_OCEANPARK_GATE">
-                      Cổng chào Đại đô thị Vinhomes Ocean Park 1
-                    </option>
-                  </select>
-                </div>
-
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => void computeAndDrawInitialRoute()}
-                  className="w-full border border-zinc-700 bg-zinc-800 text-xs font-bold text-zinc-100 hover:bg-zinc-700"
-                >
-                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                  Tính Toán &amp; Vẽ Lộ Trình S ➔ D
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* 2. ĐIỀU KHIỂN LÁI XE & TỐC ĐỘ */}
-            <Card className="gap-3 border-zinc-800 bg-zinc-900/50 py-3 ring-zinc-800">
-              <CardHeader className="flex flex-row items-center justify-between px-3.5 pb-0">
-                <CardTitle className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-                  🚗 2. Mô Phỏng Lăn Bánh (Drive Engine)
-                </CardTitle>
-                <Badge
-                  variant="outline"
-                  className="border-emerald-500/30 bg-emerald-500/10 font-mono text-xs font-bold text-emerald-400"
-                >
-                  {speedKmh} km/h
-                </Badge>
-              </CardHeader>
-
-              <CardContent className="space-y-3 px-3.5">
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    onClick={handleToggleDrive}
-                    className={
-                      isDriving
-                        ? 'h-10 flex-1 bg-gradient-to-r from-amber-600 to-orange-600 text-xs font-bold text-white shadow-lg hover:from-amber-500 hover:to-orange-500'
-                        : 'h-10 flex-1 bg-gradient-to-r from-emerald-600 to-teal-600 text-xs font-bold text-white shadow-lg shadow-emerald-600/25 hover:from-emerald-500 hover:to-teal-500'
-                    }
-                  >
-                    {isDriving ? (
-                      <>
-                        <Pause className="mr-1.5 h-4 w-4" />
-                        TẠM DỪNG [Space]
-                      </>
-                    ) : (
-                      <>
-                        <Play className="mr-1.5 h-4 w-4 fill-current" />
-                        {pathIndex > 0 ? 'TIẾP TỤC LÁI XE [Space]' : 'BẮT ĐẦU LÁI XE [Space]'}
-                      </>
-                    )}
-                  </Button>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon-lg"
-                    onClick={handleResetTrip}
-                    className="h-10 w-10 border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700 font-mono text-xs"
-                    title="Đặt lại về vị trí S [R]"
-                    aria-label="Đặt lại về vị trí xuất phát S (Phím R)"
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                  </Button>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex justify-between text-[11px] text-zinc-400">
-                    <span>Tốc độ di chuyển thực tế (v_t):</span>
-                    <span className="font-mono text-amber-400">d_min: {dMinM.toFixed(1)}m</span>
-                  </div>
-                  <Slider
-                    min={10}
-                    max={100}
-                    step={1}
-                    value={[speedKmh]}
-                    onValueChange={(vals) => {
-                      const next = vals[0];
-                      if (typeof next === 'number') setSpeedKmh(next);
-                    }}
-                    className="[&_[data-slot=slider-range]]:bg-emerald-500"
-                  />
-                </div>
-
-                <Separator className="bg-zinc-800" />
-
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-zinc-400">Tốc độ mô phỏng:</span>
-                  <div className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 p-0.5">
-                    {SIM_RATES.map((rate) => (
-                      <Button
-                        key={rate}
-                        type="button"
-                        size="xs"
-                        variant={simRate === rate ? 'secondary' : 'ghost'}
-                        onClick={() => setSimRate(rate)}
-                        className={
-                          simRate === rate
-                            ? 'bg-zinc-800 font-mono font-semibold text-white'
-                            : 'font-mono text-zinc-400 hover:text-zinc-100'
-                        }
+                  <SelectTrigger className="flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-white/[0.1] bg-[#0b0e13] px-2.5 text-xs text-slate-100 transition-colors hover:border-white/[0.2] focus-visible:border-teal-500 focus-visible:outline-none data-open:border-teal-500">
+                    <SelectValue className="truncate" />
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                  </SelectTrigger>
+                  <SelectContent className="z-50 w-(--anchor-width) rounded-lg border border-white/[0.12] bg-[#141922] p-1 text-slate-100 shadow-2xl">
+                    {START_PRESET_ITEMS.map((item) => (
+                      <SelectItem
+                        key={item.value}
+                        value={item.value}
+                        className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-xs text-slate-200 outline-none data-highlighted:bg-white/[0.08] data-selected:font-medium data-selected:text-teal-300"
                       >
-                        {rate}x
-                      </Button>
+                        <span className="truncate">{item.label}</span>
+                        <SelectItemIndicator>
+                          <Check className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+                        </SelectItemIndicator>
+                      </SelectItem>
                     ))}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+                  </SelectContent>
+                </Select>
+              </Field>
 
-            {/* 3. IN-FLIGHT VOICE PROMPT CONSOLE */}
+              <Field>
+                <div className="mb-1 flex items-center justify-between text-[11px]">
+                  <FieldLabel className="flex items-center gap-1.5 text-slate-300">
+                    <span className="inline-block h-2 w-2 rounded-full bg-rose-400" />
+                    <span>Điểm đích (D)</span>
+                  </FieldLabel>
+                  <span className="font-mono text-[10px] tabular-nums text-slate-400">
+                    {destCoord.latitude.toFixed(4)}, {destCoord.longitude.toFixed(4)}
+                  </span>
+                </div>
+                <Select
+                  items={DEST_PRESET_ITEMS}
+                  value={destPresetKey}
+                  onValueChange={(next) => {
+                    if (next) handleDestPresetChange(next);
+                  }}
+                >
+                  <SelectTrigger className="flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-white/[0.1] bg-[#0b0e13] px-2.5 text-xs text-slate-100 transition-colors hover:border-white/[0.2] focus-visible:border-teal-500 focus-visible:outline-none data-open:border-teal-500">
+                    <SelectValue className="truncate" />
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                  </SelectTrigger>
+                  <SelectContent className="z-50 w-(--anchor-width) rounded-lg border border-white/[0.12] bg-[#141922] p-1 text-slate-100 shadow-2xl">
+                    {DEST_PRESET_ITEMS.map((item) => (
+                      <SelectItem
+                        key={item.value}
+                        value={item.value}
+                        className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-xs text-slate-200 outline-none data-highlighted:bg-white/[0.08] data-selected:font-medium data-selected:text-teal-300"
+                      >
+                        <span className="truncate">{item.label}</span>
+                        <SelectItemIndicator>
+                          <Check className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+                        </SelectItemIndicator>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+
+              <UiButton
+                onClick={() => void computeAndDrawInitialRoute()}
+                className="flex h-9 w-full cursor-pointer items-center justify-center rounded-lg border border-white/[0.1] bg-[#171c25] text-xs font-medium text-slate-200 transition-colors hover:bg-[#1e2530] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400"
+              >
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                <span>Tính lại tuyến S → D</span>
+              </UiButton>
+            </div>
+          </section>
+
+          <section className="space-y-3 border-b border-white/[0.08] p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold text-slate-200">Mô phỏng di chuyển</h2>
+              <span className="font-mono text-xs font-semibold tabular-nums text-teal-300">
+                {speedKmh} km/h
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <UiButton
+                onClick={handleToggleDrive}
+                className={`flex min-h-[42px] flex-1 cursor-pointer items-center justify-center rounded-lg text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400 ${
+                  isDriving
+                    ? 'bg-amber-600 text-white hover:bg-amber-500'
+                    : 'bg-teal-600 text-white hover:bg-teal-500'
+                }`}
+              >
+                {isDriving ? (
+                  <>
+                    <Pause className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    <span>Tạm dừng [Space]</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="mr-1.5 h-4 w-4 fill-current" aria-hidden="true" />
+                    <span>{pathIndex > 0 ? 'Tiếp tục lái [Space]' : 'Bắt đầu lái [Space]'}</span>
+                  </>
+                )}
+              </UiButton>
+
+              <UiButton
+                onClick={handleResetTrip}
+                className="flex min-h-[42px] w-10 cursor-pointer items-center justify-center rounded-lg border border-white/[0.1] bg-[#171c25] p-0 text-slate-300 transition-colors hover:bg-[#1e2530] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400"
+                title="Đặt lại về vị trí S [R]"
+                aria-label="Đặt lại về vị trí xuất phát S (Phím R)"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              </UiButton>
+            </div>
+
+            <Field className="space-y-1.5 pt-0.5">
+              <Slider
+                min={10}
+                max={100}
+                step={1}
+                value={speedKmh}
+                onValueChange={(next) => {
+                  if (typeof next === 'number') setSpeedKmh(next);
+                }}
+              >
+                <div className="mb-2 flex items-center justify-between text-[11px]">
+                  <FieldLabel className="text-slate-400">Vận tốc giả lập</FieldLabel>
+                  <span className="font-mono tabular-nums text-amber-300">
+                    d_min {dMinM.toFixed(1)} m
+                  </span>
+                </div>
+                <SliderControl className="relative flex h-5 w-full cursor-pointer touch-none items-center select-none">
+                  <SliderTrack className="relative h-1.5 w-full grow rounded-full bg-white/[0.14]">
+                    <SliderIndicator className="absolute top-0 h-full rounded-full bg-teal-500" />
+                    <SliderThumb className="top-1/2 block size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-teal-300 bg-white shadow has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-teal-400" />
+                  </SliderTrack>
+                </SliderControl>
+              </Slider>
+            </Field>
+
+            <div className="flex items-center justify-between pt-0.5 text-xs">
+              <span className="text-slate-400">Nhịp mô phỏng</span>
+              <SegmentedControl
+                aria-label="Nhịp mô phỏng"
+                value={String(simRate)}
+                onValueChange={(next) => {
+                  const parsed = Number(next) as SimRate;
+                  if (SIM_RATES.includes(parsed)) setSimRate(parsed);
+                }}
+                className="items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#0b0e13] p-0.5"
+              >
+                <SegmentedControlIndicator className="rounded-md bg-[#1e2530]" />
+                {SIM_RATES.map((rate) => (
+                  <SegmentedControlItem
+                    key={rate}
+                    value={String(rate)}
+                    className="cursor-pointer rounded-md px-2 py-1 font-mono text-[11px] font-medium tabular-nums text-slate-400 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-400 data-checked:text-teal-300 hover:text-slate-200"
+                  >
+                    {rate}x
+                  </SegmentedControlItem>
+                ))}
+              </SegmentedControl>
+            </div>
+          </section>
+
+          {/* Section 3: Voice / Query Console */}
+          <div className="border-b border-white/[0.08] p-4">
             <QueryInputBar
               isLoading={isQuerying}
               isSpeedLocked={isSpeedLocked}
               onSubmitQuery={(q) => void handleExecuteQuery(q)}
             />
+          </div>
 
-            {/* 4. VA ACOUSTIC RESPONSE (TTS BUBBLE & AUDIO EQUALIZER) */}
-            <AcousticVoiceAssistant ttsMessage={ttsMessage} />
+          {/* Section 4: Acoustic TTS Readout */}
+          <div className="p-4">
+            <AcousticVoiceAssistant ttsMessage={ttsMessage} isSpeaking={isDriving} />
           </div>
         </aside>
 
-        {/* CENTER PANEL: LEAFLET COCKPIT MAP + FLOATING RECOMMENDATION CARD */}
-        <main className="relative flex h-full flex-1 flex-col overflow-hidden">
+        {/* CENTER PANEL: MAP STAGE + HUD */}
+        <main
+          id="cockpit-map"
+          className={`${
+            mobilePane === 'map' ? 'flex' : 'hidden'
+          } lg:flex relative h-full min-w-0 flex-1 flex-col overflow-hidden`}
+        >
+          <NavigationMap
+            edges={edges}
+            pois={pois}
+            startCoord={startCoord}
+            destCoord={destCoord}
+            initialRoute={initialRoute}
+            leg1Route={leg1Route}
+            leg2Route={leg2Route}
+            carPosition={carPosition}
+            carHeading={carHeading}
+            speedMps={speedMps}
+            progressPct={progressPct}
+            selectedPoi={selectedPoi}
+            clickPickState={clickPickState}
+            onMapClickPick={handleMapClickPick}
+          />
+
           <CockpitHUDCluster
             speedKmh={speedKmh}
             speedMps={speedMps}
             headingDeg={carHeading}
             dMinM={dMinM}
             tripState={backendTripState}
-            terminalDestinationIntact={terminalDestinationIntact}
             progressPct={progressPct}
             destinationName={destCoord.name}
           />
 
-          <div id="cockpit-map" className="relative h-full flex-1 w-full">
-            <NavigationMap
-              edges={edges}
-              pois={pois}
-              startCoord={startCoord}
-              destCoord={destCoord}
-              initialRoute={initialRoute}
-              leg1Route={leg1Route}
-              leg2Route={leg2Route}
-              carPosition={carPosition}
-              carHeading={carHeading}
-              speedMps={speedMps}
-              progressPct={progressPct}
-              selectedPoi={selectedPoi}
-              clickPickState={clickPickState}
-              onMapClickPick={handleMapClickPick}
-            />
-
-            {stopSkippedBanner && (
-              <div
-                role="alert"
-                aria-live="assertive"
-                className="absolute top-4 left-1/2 z-40 -translate-x-1/2 flex items-center gap-3 rounded-2xl border border-rose-500/70 bg-gradient-to-r from-rose-950/95 via-rose-900/95 to-zinc-950/95 px-5 py-3 text-left shadow-2xl backdrop-blur-xl ring-2 ring-rose-500/40"
-              >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-600/30 text-rose-300">
-                  <AlertTriangle className="h-5 w-5 text-rose-400 animate-pulse" aria-hidden="true" />
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-xs font-black uppercase tracking-wider text-rose-200">
-                    Cảnh Báo: Bỏ Qua Trạm Dừng (T-11 / T-12 Zero U-Turn Reroute)
-                  </span>
-                  <span className="text-[11px] font-medium text-rose-100">{stopSkippedBanner}</span>
-                </div>
+          {stopSkippedBanner && (
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="absolute top-14 left-1/2 z-40 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-rose-500/50 bg-[#181216]/95 px-4 py-3 text-left shadow-2xl backdrop-blur-md"
+            >
+              <AlertTriangle className="h-5 w-5 shrink-0 text-rose-400" aria-hidden="true" />
+              <div className="flex flex-col">
+                <span className="text-xs font-semibold text-rose-200">
+                  Bỏ qua trạm dừng · Đang điều hướng thẳng về đích D
+                </span>
+                <span className="text-[11px] text-rose-300/90">{stopSkippedBanner}</span>
               </div>
-            )}
+            </div>
+          )}
 
           <RecommendationCard
             selectedPoi={
@@ -1044,169 +1116,193 @@ export function App() {
               }
             }}
           />
-          </div>
         </main>
 
-        {/* RIGHT PANEL: INSPECTION & TEST CASE AUDIT */}
-        <aside className="z-20 flex w-96 shrink-0 flex-col overflow-y-auto border-l border-zinc-800 bg-zinc-950/95 shadow-2xl">
-          <div className="space-y-4 p-4">
-            {/* TEST CASE VERIFICATION CARD */}
-            <Card className="gap-2.5 border-emerald-500/30 bg-zinc-900/50 py-3 ring-emerald-500/20">
-              <CardHeader className="flex flex-row items-center justify-between px-3.5 pb-0">
-                <CardTitle className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-400">
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Thẩm Định Test Case & Invariants</span>
-                </CardTitle>
-                <Badge className="bg-emerald-500/20 font-mono text-[10px] font-bold text-emerald-300">
-                  {hasBackendSession ? backendTripState : 'READY'}
-                </Badge>
-              </CardHeader>
+        {/* RIGHT PANEL: INVARIANT AUDIT & EVENT LOGS */}
+        <aside
+          className={`${
+            mobilePane === 'audit' ? 'flex w-full' : 'hidden'
+          } ${
+            auditOpen ? 'lg:flex' : 'lg:hidden'
+          } lg:w-[316px] shrink-0 flex-col overflow-y-auto border-l border-white/[0.08] bg-[#11151c]`}
+        >
+          {/* Section 1: Trip & Invariants Audit */}
+          <section className="space-y-3 border-b border-white/[0.08] p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-xs font-semibold text-slate-200">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                <span>Thẩm định bất biến</span>
+              </h2>
+              <span className="rounded bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300">
+                {hasBackendSession ? backendTripState : 'READY'}
+              </span>
+            </div>
 
-              <CardContent className="space-y-2 px-3.5 text-xs">
-                <div className="space-y-1.5">
-                  <div className="flex justify-between gap-2">
-                    <span className="text-zinc-400">Xuất phát (S):</span>
-                    <span className="max-w-[190px] truncate font-medium text-zinc-200">
-                      {startCoord.name}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-zinc-400">Thời điểm ra lệnh (t):</span>
-                    <span className="font-mono text-cyan-300">
-                      {promptTriggeredAtSecond !== null
-                        ? `Giây thứ ${promptTriggeredAtSecond}s`
-                        : 'Chưa phát lệnh'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-zinc-400">Điểm dừng chèn vào:</span>
-                    <span className="max-w-[190px] truncate font-bold text-amber-300">
-                      {selectedPoi ? selectedPoi.name : 'Chưa chèn'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-zinc-400">Đích đến cuối (D):</span>
-                    <span className="max-w-[190px] truncate font-bold text-emerald-400">
-                      {destCoord.name}
-                    </span>
-                  </div>
-                </div>
-
-                <Separator className="my-1.5 bg-zinc-800" />
-
-                {/* 4 INVARIANTS STATUS GRID */}
-                <div className="space-y-1.5 pt-0.5">
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                    Trụ Cột Bất Biến (System Invariants)
-                  </span>
-                  <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-                    <div className="rounded border border-emerald-500/30 bg-emerald-950/30 p-1.5">
-                      <div className="font-bold text-emerald-400">INV-1: Đích D</div>
-                      <div className="text-zinc-300">100% Bất biến</div>
-                    </div>
-                    <div className="rounded border border-emerald-500/30 bg-emerald-950/30 p-1.5">
-                      <div className="font-bold text-emerald-400">INV-2: Cổng vào</div>
-                      <div className="text-zinc-300">Snap Access Gate</div>
-                    </div>
-                    <div className="rounded border border-emerald-500/30 bg-emerald-950/30 p-1.5">
-                      <div className="font-bold text-emerald-400">INV-3: Look-ahead</div>
-                      <div className="text-zinc-300">d ≥ d_min An toàn</div>
-                    </div>
-                    <div className="rounded border border-emerald-500/30 bg-emerald-950/30 p-1.5">
-                      <div className="font-bold text-emerald-400">INV-5: Zero U-Turn</div>
-                      <div className="text-zinc-300">Cấm quay đầu ngược</div>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* UTILITY METRICS */}
-            <Card className="gap-2.5 border-zinc-800 bg-zinc-900/50 py-3 ring-zinc-800">
-              <CardHeader className="flex flex-row items-center justify-between px-3.5 pb-0">
-                <CardTitle className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-                  Chỉ Số Tối Ưu Lộ Trình (Utility Score)
-                </CardTitle>
-                <span className="font-mono text-xs font-black text-cyan-400">
-                  {selectedPoi?.utility_score != null
-                    ? `${selectedPoi.utility_score.toFixed(1)} / 100`
-                    : '-- / 100'}
-                </span>
-              </CardHeader>
-
-              <CardContent className="space-y-2.5 px-3.5 text-xs">
-                <div className="space-y-1">
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-zinc-400">Thời gian lệch đường (Δt):</span>
-                    <span className="font-mono text-zinc-200">
-                      {selectedPoi
-                        ? `+${(selectedPoi.detour_seconds / 60).toFixed(1)} min (${selectedPoi.detour_seconds}s)`
-                        : '0s (+0 min)'}
-                    </span>
-                  </div>
-                  <Progress
-                    value={selectedPoi?.utility_score ?? 100}
-                    className="h-2 bg-zinc-800 [&>[data-slot=progress-indicator]]:bg-gradient-to-r [&>[data-slot=progress-indicator]]:from-cyan-500 [&>[data-slot=progress-indicator]]:to-emerald-500"
-                  />
-                </div>
-
-                <div className="flex justify-between text-[11px]">
-                  <span className="text-zinc-400">Độ an toàn Kinematic (d ≥ d_min):</span>
-                  <span className="font-mono font-bold text-emerald-400">100% AN TOÀN</span>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* EXPORT TEST CASE BUTTON */}
-            <Button
-              type="button"
-              onClick={handleExportTestCase}
-              className="min-h-[44px] w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 text-xs font-bold tracking-wide text-white shadow-lg shadow-blue-600/25 hover:from-blue-500 hover:to-cyan-500"
-            >
-              <Download className="mr-2 h-4 w-4" aria-hidden="true" />
-              XUẤT TEST CASE ĐÁNH GIÁ (JSON)
-            </Button>
-
-            {/* LIVE EVENT LOGS WITH CLEAR BUTTON */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                  Nhật Ký Sự Kiện Dẫn Đường ({logs.length})
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => setLogs([])}
-                  className="h-6 gap-1 px-1.5 text-[10px] text-zinc-400 hover:text-zinc-200"
-                  title="Xóa nhật ký sự kiện"
-                  aria-label="Xóa danh sách nhật ký sự kiện"
-                >
-                  <Trash2 className="h-3 w-3" aria-hidden="true" />
-                  <span>Xóa</span>
-                </Button>
+            <dl className="space-y-2 text-xs">
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-400">Xuất phát (S)</dt>
+                <dd className="max-w-[170px] truncate font-medium text-slate-200">
+                  {startCoord.name}
+                </dd>
               </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-400">Thời điểm lệnh</dt>
+                <dd className="font-mono tabular-nums text-teal-300">
+                  {promptTriggeredAtSecond !== null ? `${promptTriggeredAtSecond}s` : 'Chưa phát'}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-400">Điểm dừng</dt>
+                <dd className="max-w-[170px] truncate font-medium text-amber-300">
+                  {selectedPoi ? selectedPoi.name : 'Chưa chèn'}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-400">Đích cuối (D)</dt>
+                <dd className="max-w-[170px] truncate font-medium text-emerald-300">
+                  {destCoord.name}
+                </dd>
+              </div>
+            </dl>
 
-              <div
-                ref={logBoxRef}
-                className={`h-52 space-y-1.5 rounded-xl border border-zinc-800 bg-zinc-900/50 p-2.5 font-mono text-[10px] text-zinc-400 ${
-                  isSpeedLocked ? 'overflow-hidden opacity-75' : 'overflow-y-auto'
-                }`}
-              >
-                {logs.length === 0 ? (
-                  <div className="text-center italic text-zinc-600 py-6">Chưa có sự kiện nào.</div>
-                ) : (
-                  logs.map((entry) => (
-                    <div key={entry.id} className="leading-tight">
-                      <span className="text-zinc-500">[{entry.timestamp}]</span> {entry.message}
-                    </div>
-                  ))
-                )}
+            <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px]">
+              <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] px-2.5 py-2">
+                <div className="font-mono font-semibold text-emerald-300">INV-1</div>
+                <div className="text-slate-300">Đích D bất biến</div>
+              </div>
+              <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] px-2.5 py-2">
+                <div className="font-mono font-semibold text-emerald-300">INV-2</div>
+                <div className="text-slate-300">Snap cổng vào</div>
+              </div>
+              <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] px-2.5 py-2">
+                <div className="font-mono font-semibold text-emerald-300">INV-3</div>
+                <div className="text-slate-300">Look-ahead ≥ d_min</div>
+              </div>
+              <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] px-2.5 py-2">
+                <div className="font-mono font-semibold text-emerald-300">INV-5</div>
+                <div className="text-slate-300">Chặn quay đầu</div>
               </div>
             </div>
-          </div>
+          </section>
+
+          {/* Section 2: Utility Metrics & Export */}
+          <section className="space-y-3 border-b border-white/[0.08] p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold text-slate-200">Điểm tối ưu tuyến</h2>
+              <span className="font-mono text-xs font-semibold tabular-nums text-teal-300">
+                {selectedPoi?.utility_score != null
+                  ? `${selectedPoi.utility_score.toFixed(1)} / 100`
+                  : '— / 100'}
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-[11px]">
+                <span className="text-slate-400">Độ lệch thời gian (Δt)</span>
+                <span className="font-mono tabular-nums text-slate-200">
+                  {selectedPoi
+                    ? `+${(selectedPoi.detour_seconds / 60).toFixed(1)} phút (${selectedPoi.detour_seconds}s)`
+                    : '0s'}
+                </span>
+              </div>
+              <Progress
+                value={selectedPoi?.utility_score ?? 0}
+                className="h-1.5 bg-white/[0.08] [&>[data-slot=progress-indicator]]:bg-teal-400"
+              />
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleExportTestCase}
+              className="min-h-[42px] w-full border-white/[0.12] bg-[#171c25] text-xs font-medium text-slate-100 hover:border-teal-500/40 hover:bg-[#1c232e]"
+            >
+              <Download className="mr-2 h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+              <span>Xuất Test Case (JSON)</span>
+            </Button>
+          </section>
+
+          {/* Section 3: Event Logs */}
+          <section className="flex flex-1 flex-col gap-2 p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold text-slate-200">
+                Nhật ký sự kiện <span className="font-mono text-slate-400">({logs.length})</span>
+              </h2>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() => setLogs([])}
+                className="h-7 gap-1 px-2 text-[11px] text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
+                title="Xóa nhật ký sự kiện"
+                aria-label="Xóa danh sách nhật ký sự kiện"
+              >
+                <Trash2 className="h-3 w-3" aria-hidden="true" />
+                <span>Xóa</span>
+              </Button>
+            </div>
+
+            <div
+              ref={logBoxRef}
+              className={`min-h-[180px] flex-1 space-y-1.5 rounded-lg border border-white/[0.08] bg-[#0b0e13] p-2.5 font-mono text-[11px] text-slate-300 ${
+                isSpeedLocked ? 'overflow-hidden opacity-75' : 'overflow-y-auto'
+              }`}
+            >
+              {logs.length === 0 ? (
+                <div className="py-8 text-center text-slate-500">Chưa có sự kiện nào.</div>
+              ) : (
+                logs.map((entry) => (
+                  <div key={entry.id} className="leading-snug">
+                    <span className="tabular-nums text-slate-500">[{entry.timestamp}]</span>{' '}
+                    <span>{entry.message}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
         </aside>
       </div>
+
+      <nav
+        aria-label="Chuyển đổi khung nhìn buồng lái"
+        className="flex h-14 shrink-0 items-center border-t border-white/[0.08] bg-[#11151c] px-2 lg:hidden"
+      >
+        <SegmentedControl
+          aria-label="Khung nhìn buồng lái"
+          value={mobilePane}
+          onValueChange={(next) => {
+            if (next === 'map' || next === 'controls' || next === 'audit') {
+              setMobilePane(next);
+            }
+          }}
+          className="flex w-full items-center gap-1"
+        >
+          <SegmentedControlIndicator className="rounded-lg bg-teal-600/15" />
+          <SegmentedControlItem
+            value="map"
+            className="flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-xs font-medium text-slate-400 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-400 data-checked:text-teal-300 hover:text-slate-200"
+          >
+            <MapIcon className="h-4 w-4" aria-hidden="true" />
+            <span>Bản đồ</span>
+          </SegmentedControlItem>
+
+          <SegmentedControlItem
+            value="controls"
+            className="flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-xs font-medium text-slate-400 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-400 data-checked:text-teal-300 hover:text-slate-200"
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            <span>Điều khiển</span>
+          </SegmentedControlItem>
+
+          <SegmentedControlItem
+            value="audit"
+            className="flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-xs font-medium text-slate-400 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-400 data-checked:text-teal-300 hover:text-slate-200"
+          >
+            <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+            <span>Thẩm định ({logs.length})</span>
+          </SegmentedControlItem>
+        </SegmentedControl>
+      </nav>
     </div>
   );
 }
