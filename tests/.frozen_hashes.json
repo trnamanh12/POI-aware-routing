@@ -1,4 +1,5 @@
 {
   "tests/contracts/test_slice1_kinematic_corridor_contract.py": "49244d45d1169ea10bff05a3362046b91e4927f5abd8a9e2dd9a21ec79b3a9cd",
-  "tests/contracts/test_slice2_routing_engine_contract.py": "f70fbe2728b9873a3be9b7067945d00820e6f03047c5c3075eef9df7e5267291"
+  "tests/contracts/test_slice2_routing_engine_contract.py": "f70fbe2728b9873a3be9b7067945d00820e6f03047c5c3075eef9df7e5267291",
+  "tests/contracts/test_slice3_contextual_ranking_contract.py": "c67d9c34da2ba8c837a87a2bb29574abaf03126b468f17e88ef79b1da9ce789f"
 }

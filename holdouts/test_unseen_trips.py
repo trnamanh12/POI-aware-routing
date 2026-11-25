@@ -108,3 +108,47 @@ def test_holdout_two_leg_route_avoids_physical_median_uturn():
     assert "MD_ILLEGAL" not in edges
     assert edges == ["SM", "M_LOOP", "LOOP_D"]
     assert duration_sec > 160.0
+
+
+def test_holdout_brand_affinity_tips_balanced_context():
+    """
+    Holdout Scenario H-03: Two fuel stations with identical detour and rating,
+    where one matches the driver's preferred brand ('VinFast').
+    In BALANCED context, brand affinity MUST select the preferred brand.
+    """
+    from models.poi import POI, POICategory, DwellTimeProfile, OpeningHours
+    from models.query import TextQuery, TripContext
+    from models.route import RouteLeg, RouteTarget, LegType
+    from services.ranking import MultiCriteriaRanker
+
+    leg = RouteLeg(
+        leg_index=0, type=LegType.LEG_TO_WAYPOINT,
+        origin=Coordinate(latitude=21.0, longitude=105.8),
+        target=RouteTarget(name="Station", latitude=21.0, longitude=105.81),
+        duration_sec=120.0, distance_meters=1000.0, geometry_polyline="",
+    )
+    poi_generic = POI(
+        place_id="GEN", name="Generic Charger", category=POICategory.EV_CHARGING,
+        brand="OtherCharge", rating=4.6,
+        polygon_centroid=Coordinate(latitude=21.0, longitude=105.81),
+        access_entry=Coordinate(latitude=21.0, longitude=105.81),
+        access_exit=Coordinate(latitude=21.0, longitude=105.81),
+        opening_hours=OpeningHours(is_24_7=True),
+    )
+    poi_preferred = POI(
+        place_id="VF", name="VinFast Supercharger", category=POICategory.EV_CHARGING,
+        brand="VinFast", rating=4.6,
+        polygon_centroid=Coordinate(latitude=21.0, longitude=105.81),
+        access_entry=Coordinate(latitude=21.0, longitude=105.81),
+        access_exit=Coordinate(latitude=21.0, longitude=105.81),
+        opening_hours=OpeningHours(is_24_7=True),
+    )
+    query = TextQuery(
+        text="charge vinfast", category=POICategory.EV_CHARGING,
+        preferred_brands=["VinFast"], trip_context=TripContext.BALANCED,
+    )
+    ev1 = MultiCriteriaRanker.score_candidate(poi_generic, leg, leg, 120.0, 500.0, query)
+    ev2 = MultiCriteriaRanker.score_candidate(poi_preferred, leg, leg, 120.0, 500.0, query)
+    ranked = MultiCriteriaRanker.rank_candidates([ev1, ev2])
+    assert ranked[0].poi.place_id == "VF"
+    assert ev2.utility_score - ev1.utility_score == pytest.approx(20.0, abs=0.01)

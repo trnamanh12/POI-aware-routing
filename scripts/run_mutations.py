@@ -106,6 +106,48 @@ SLICE_MUTANTS: Dict[str, List[Dict[str, str]]] = {
             "replace": "poi_entry_node = self.find_nearest_node(poi.polygon_centroid)"
         }
     ],
+    "slice3_contextual_ranking": [
+        {
+            "id": "MUT-S3-01-IGNORE-RATING-FLOOR",
+            "name": "Bypass min_rating hard constraint",
+            "description": "Disables poi.rating < query.min_rating check in services/ranking.py",
+            "target_file": "services/ranking.py",
+            "find": "if poi.rating < query.min_rating:\n            return False",
+            "replace": "if False and poi.rating < query.min_rating:\n            return False"
+        },
+        {
+            "id": "MUT-S3-02-IGNORE-ETA-CLOSING-TIME",
+            "name": "Evaluate opening hours at current_time instead of arrival ETA",
+            "description": "Drops leg1.duration_sec from arrival_epoch calculation",
+            "target_file": "services/ranking.py",
+            "find": "arrival_epoch = current_time_sec + leg1.duration_sec",
+            "replace": "arrival_epoch = current_time_sec"
+        },
+        {
+            "id": "MUT-S3-03-SWAP-CONTEXT-WEIGHTS",
+            "name": "Return balanced weights for rush hour / low fuel",
+            "description": "Breaks dynamic context adaptation in get_context_weights",
+            "target_file": "services/ranking.py",
+            "find": "if context in (TripContext.COMMUTE_RUSH_HOUR, TripContext.LOW_FUEL):\n            return 0.80, 0.15, 0.05",
+            "replace": "if context in (TripContext.COMMUTE_RUSH_HOUR, TripContext.LOW_FUEL):\n            return 0.30, 0.50, 0.20"
+        },
+        {
+            "id": "MUT-S3-04-INVERT-TIE-BREAKER-DETOUR",
+            "name": "Prefer larger detour on utility tie",
+            "description": "Removes minus sign on c.detour_seconds in rank_candidates",
+            "target_file": "services/ranking.py",
+            "find": "key=lambda c: (c.utility_score, -c.detour_seconds, c.poi.rating),",
+            "replace": "key=lambda c: (c.utility_score, c.detour_seconds, c.poi.rating),"
+        },
+        {
+            "id": "MUT-S3-05-MIDNIGHT-SPAN-BUG",
+            "name": "Break overnight OpeningHours span check",
+            "description": "Changes 'or' to 'and' in overnight OpeningHours check in models/poi.py",
+            "target_file": "models/poi.py",
+            "find": "return h >= self.open_hour or h <= self.close_hour",
+            "replace": "return h >= self.open_hour and h <= self.close_hour"
+        }
+    ],
 }
 
 
