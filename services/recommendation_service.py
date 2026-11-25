@@ -1,6 +1,7 @@
 from __future__ import annotations
 import time
 from typing import List, Optional, Tuple, Dict, Any
+import networkx as nx
 from models.telemetry import VehicleTelemetry, Coordinate
 from models.destination import Destination
 from models.poi import POI
@@ -17,7 +18,7 @@ from models.route import (
 from services.query_parser import TextQueryParser
 from services.gemini_parser import GeminiQueryParser
 from services.spatial_corridor import SpatialCorridorFilter, compute_lookahead_distance
-from services.routing_engine import EdgeExpandedRouter
+from services.routing_engine import EdgeExpandedRouter, SnapOutOfBoundsError
 from services.ranking import MultiCriteriaRanker, CandidateEvaluation
 
 
@@ -33,12 +34,14 @@ class RecommendationService:
         poi_database: List[POI],
         h3_resolution: int = 8,
         k_rings: int = 1,
-        query_parser: Optional[Any] = None
+        query_parser: Optional[Any] = None,
+        max_snap_distance_m: Optional[float] = None,
     ):
         self.router = router
         self.poi_database = poi_database
         self.corridor_filter = SpatialCorridorFilter(h3_resolution=h3_resolution, k_rings=k_rings)
         self.query_parser = query_parser or GeminiQueryParser()
+        self.max_snap_distance_m = max_snap_distance_m
 
     def recommend(
         self,
@@ -54,19 +57,44 @@ class RecommendationService:
         # 1. Parse and enrich text query (AI or deterministic fallback)
         parsed_query = self.query_parser.parse(request.query)
 
-        # 2. Compute baseline route C_t -> D
-        dest_node = dest.access_node_id or self.router.find_nearest_node(dest.access_coordinate)
-        current_edge = self.router.find_nearest_edge(telemetry.coordinate, telemetry.heading_deg)
-
+        # 2. Compute baseline route C_t -> D (Fail-Loud: no straight-line baseline fallback)
         try:
+            dest_node = (
+                dest.access_node_id
+                or self.router.snap_to_nearest_node(
+                    dest.access_coordinate,
+                    max_snap_distance_m=self.max_snap_distance_m,
+                    role="destination",
+                ).entity_id
+            )
+            current_edge = self.router.snap_to_nearest_edge(
+                telemetry.coordinate,
+                telemetry.heading_deg,
+                max_snap_distance_m=self.max_snap_distance_m,
+                role="origin",
+            ).entity_id
             base_edge_ids, base_time_sec, base_dist_m = self.router.shortest_path_expanded(
                 current_edge, dest_node
             )
-        except Exception:
-            # Fallback direct
-            base_edge_ids = [current_edge]
-            base_dist_m = telemetry.coordinate.haversine_distance_m(dest.access_coordinate)
-            base_time_sec = base_dist_m / max(5.0, telemetry.speed_mps)
+        except SnapOutOfBoundsError as exc:
+            return RecommendPOIResponse(
+                trip_id=trip_id,
+                status="OUT_OF_COVERAGE",
+                selected_poi=None,
+                navigation_plan=None,
+                text_notification=(
+                    f"Vị trí hiện tại hoặc điểm đích nằm ngoài phạm vi mạng lưới đường "
+                    f"({exc.snap_distance_m:.0f}m > giới hạn {exc.max_snap_distance_m:.0f}m)."
+                ),
+            )
+        except (nx.NetworkXNoPath, nx.NodeNotFound, ValueError):
+            return RecommendPOIResponse(
+                trip_id=trip_id,
+                status="NO_PATH",
+                selected_poi=None,
+                navigation_plan=None,
+                text_notification="Không tìm thấy lộ trình đường bộ hợp lệ từ vị trí hiện tại tới điểm đích.",
+            )
 
         # Build baseline polyline
         baseline_polyline: List[Coordinate] = []

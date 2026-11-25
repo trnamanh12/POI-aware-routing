@@ -1,5 +1,7 @@
 from __future__ import annotations
+import logging
 from typing import Dict, Optional, Tuple
+import networkx as nx
 from models.telemetry import VehicleTelemetry, Coordinate
 from models.destination import Destination
 from models.poi import POI
@@ -10,7 +12,9 @@ from models.session import (
     TransitionEvent,
     TransitionResult,
 )
-from services.routing_engine import EdgeExpandedRouter
+from services.routing_engine import EdgeExpandedRouter, SnapOutOfBoundsError
+
+logger = logging.getLogger(__name__)
 
 
 class TripStateMachine:
@@ -20,8 +24,9 @@ class TripStateMachine:
     - MISSED_WAYPOINT_HANDLER triggers auto-skip and directs immediately to D without U-turn penalty.
     """
 
-    def __init__(self, router: EdgeExpandedRouter):
+    def __init__(self, router: EdgeExpandedRouter, max_snap_distance_m: Optional[float] = None):
         self.router = router
+        self.max_snap_distance_m = max_snap_distance_m
         self.sessions: Dict[str, TripSession] = {}
 
     def get_or_create_session(
@@ -273,10 +278,12 @@ class TripStateMachine:
             else session.terminal_destination.access_coordinate
         )
         heading_deg = session.last_telemetry.heading_deg if session.last_telemetry else None
-        self._recalculate_direct_route(session, origin_coord, heading_deg)
+        reroute_error = self._recalculate_direct_route(session, origin_coord, heading_deg)
 
         assert session.verify_destination_integrity(), "FATAL: Terminal Destination Invariant violated!"
         msg = f"Cancelled stop {poi_name}. Rerouting directly to {dest_name}."
+        if reroute_error:
+            msg = f"{msg} Warning: {reroute_error}"
         session.notifications_log.append(msg)
         return TransitionResult(
             state=session.state,
@@ -309,17 +316,29 @@ class TripStateMachine:
         session: TripSession,
         origin: Coordinate,
         heading_deg: Optional[float] = None,
-    ) -> None:
-        """Recalculates a direct route from origin to terminal_destination without forcing U-turns."""
+    ) -> Optional[str]:
+        """
+        Recalculates a direct route from origin to terminal_destination without forcing U-turns.
+        Fail-loud: returns an explicit error string and clears active_plan instead of fabricating
+        a straight-line path when snapping or graph routing fails.
+        """
         dest_name = session.terminal_destination.name
         dest_coord = session.terminal_destination.access_coordinate
-        dest_node = (
-            session.terminal_destination.access_node_id
-            or self.router.find_nearest_node(dest_coord)
-        )
-        current_edge = self.router.find_nearest_edge(origin, heading_deg)
-
         try:
+            dest_node = (
+                session.terminal_destination.access_node_id
+                or self.router.snap_to_nearest_node(
+                    dest_coord,
+                    max_snap_distance_m=self.max_snap_distance_m,
+                    role="destination",
+                ).entity_id
+            )
+            current_edge = self.router.snap_to_nearest_edge(
+                origin,
+                heading_deg,
+                max_snap_distance_m=self.max_snap_distance_m,
+                role="origin",
+            ).entity_id
             path, dur, dist = self.router.shortest_path_expanded(current_edge, dest_node)
             leg = RouteLeg(
                 leg_index=0,
@@ -341,14 +360,11 @@ class TripStateMachine:
                 terminal_destination_intact=True,
                 legs=[leg],
             )
-        except Exception:
-            direct_dist = origin.haversine_distance_m(dest_coord)
-            session.active_plan = NavigationPlan(
-                total_duration_sec=direct_dist / 13.89,
-                total_distance_meters=direct_dist,
-                terminal_destination_intact=True,
-                legs=[],
-            )
+            return None
+        except (SnapOutOfBoundsError, nx.NetworkXNoPath, nx.NodeNotFound, ValueError) as exc:
+            logger.error("Direct reroute failed for trip %s: %s", session.trip_id, exc)
+            session.active_plan = None
+            return f"Direct road reroute unavailable ({exc})."
 
     def _handle_missed_waypoint(
         self,
@@ -366,10 +382,12 @@ class TripStateMachine:
 
         self._reset_waypoint_state(session)
         session.state = TripState.NAVIGATING_DIRECT
-        self._recalculate_direct_route(session, telemetry.coordinate, telemetry.heading_deg)
+        reroute_error = self._recalculate_direct_route(session, telemetry.coordinate, telemetry.heading_deg)
 
         assert session.verify_destination_integrity(), "FATAL: Terminal Destination Invariant violated!"
         msg = f"Skipped {poi_name}. Rerouting directly to {dest_name}."
+        if reroute_error:
+            msg = f"{msg} Warning: {reroute_error}"
         session.notifications_log.append(msg)
         return TransitionResult(
             state=TripState.NAVIGATING_DIRECT,

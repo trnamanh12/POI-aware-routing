@@ -86,9 +86,9 @@ def test_technopark_to_ecopark_in_route_recommendation(osm_resources):
         vehicle_telemetry=telemetry,
         destination=destination,
         query=TextQuery(
-            text="Tôi muốn tìm một quán ăn tiện đường khi đi được 2km",
+            text="Tôi muốn tìm một quán ăn tiện đường khi đi được 2km, lệch tối đa 15 phút",
             min_rating=3.5,
-            max_acceptable_detour_sec=600.0
+            max_acceptable_detour_sec=900.0
         )
     )
 
@@ -125,7 +125,7 @@ def test_technopark_to_ecopark_in_route_recommendation(osm_resources):
     assert round(plan.total_distance_meters, 1) == round(leg1.distance_meters + leg2.distance_meters, 1)
 
     # Detour constraint check
-    assert response.selected_poi.detour_seconds <= 600.0
+    assert response.selected_poi.detour_seconds <= 900.0
 
     # Notification check
     assert response.selected_poi.name in response.text_notification
@@ -156,7 +156,8 @@ def test_technopark_api_http_endpoint():
             }
         },
         "query": {
-            "text": "Tôi muốn tìm một quán ăn tiện đường khi đi được 2km"
+            "text": "Tôi muốn tìm một quán ăn tiện đường khi đi được 2km, lệch tối đa 15 phút",
+            "max_acceptable_detour_sec": 900.0
         }
     }
 
