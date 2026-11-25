@@ -24,11 +24,13 @@ const leafletMocks = vi.hoisted(() => {
   bounds.extend.mockReturnValue(bounds);
 
   const tileLayerCalls: Array<{ url: string; options: Record<string, unknown> }> = [];
+  const canvasInstance = { _isMockCanvas: true };
 
   const map = vi.fn((...args: [el: HTMLElement, opts?: Record<string, unknown>]) => {
     void args;
     return mapInstance;
   });
+  const canvas = vi.fn(() => canvasInstance);
   const layerGroup = vi.fn(() => {
     const group = {
       addTo: vi.fn(),
@@ -76,7 +78,9 @@ const leafletMocks = vi.hoisted(() => {
     mapInstance,
     bounds,
     tileLayerCalls,
+    canvasInstance,
     map,
+    canvas,
     layerGroup,
     tileLayer,
     polyline,
@@ -90,6 +94,7 @@ const leafletMocks = vi.hoisted(() => {
 vi.mock('leaflet', () => ({
   default: {
     map: leafletMocks.map,
+    canvas: leafletMocks.canvas,
     layerGroup: leafletMocks.layerGroup,
     tileLayer: leafletMocks.tileLayer,
     polyline: leafletMocks.polyline,
@@ -270,5 +275,71 @@ describe('NavigationMap tile layers and ui-sdk controls', () => {
     expect(leafletMocks.tileLayerCalls[0]?.options).toMatchObject({
       className: 'map-tile-dark',
     });
+  });
+
+  test('batches opt-in road network edges into a single canvas multi-polyline', async () => {
+    const user = userEvent.setup();
+    const edges = [
+      {
+        edge_id: 'E1',
+        from_node: 'N1',
+        to_node: 'N2',
+        distance_m: 120,
+        bearing_deg: 90,
+        is_median_divided: false,
+        polyline: [
+          { latitude: 21.01, longitude: 105.82 },
+          { latitude: 21.011, longitude: 105.825 },
+        ],
+      },
+      {
+        edge_id: 'E2',
+        from_node: 'N2',
+        to_node: 'N3',
+        distance_m: 150,
+        bearing_deg: 90,
+        is_median_divided: true,
+        polyline: [
+          { latitude: 21.011, longitude: 105.825 },
+          { latitude: 21.012, longitude: 105.83 },
+        ],
+      },
+    ];
+
+    render(
+      <NavigationMap
+        {...BASE_PROPS}
+        edges={edges}
+        initialRoute={[]}
+        startCoord={null}
+        destCoord={null}
+        carPosition={null}
+      />
+    );
+
+    expect(leafletMocks.polyline).not.toHaveBeenCalled();
+
+    const networkToggle = screen.getByRole('button', { name: 'Lưới đường OSM' });
+    expect(networkToggle.getAttribute('aria-pressed')).toBe('false');
+    await user.click(networkToggle);
+    expect(networkToggle.getAttribute('aria-pressed')).toBe('true');
+
+    expect(leafletMocks.polyline).toHaveBeenCalledTimes(1);
+    expect(leafletMocks.polyline).toHaveBeenCalledWith(
+      [
+        [
+          [21.01, 105.82],
+          [21.011, 105.825],
+        ],
+        [
+          [21.011, 105.825],
+          [21.012, 105.83],
+        ],
+      ],
+      expect.objectContaining({
+        renderer: leafletMocks.canvasInstance,
+        interactive: false,
+      })
+    );
   });
 });

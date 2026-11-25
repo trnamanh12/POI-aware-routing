@@ -22,6 +22,7 @@ import type {
 type MapStyle = 'dark' | 'light' | 'satellite';
 
 const MAP_MAX_ZOOM = 20;
+const SHOW_NETWORK_OVERLAY_DEFAULT = false;
 const CUSTOM_DARK_TILE_URL = import.meta.env.VITE_DARK_TILE_URL?.trim() || '';
 
 interface TileLayerSpec {
@@ -161,13 +162,16 @@ export function NavigationMap({
 
   const [mapStyle, setMapStyle] = useState<MapStyle>('dark');
   const [followCar, setFollowCar] = useState<boolean>(true);
+  const [showNetworkOverlay, setShowNetworkOverlay] = useState<boolean>(
+    SHOW_NETWORK_OVERLAY_DEFAULT
+  );
   const [legendOpen, setLegendOpen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 640 : true
   );
 
   const tileLayerGroupRef = useRef<L.LayerGroup | null>(null);
   const networkLayerRef = useRef<L.LayerGroup | null>(null);
-  const networkRendererRef = useRef<L.Canvas | null>(null);
+  const vectorRendererRef = useRef<L.Canvas | null>(null);
   const poiLayerRef = useRef<L.LayerGroup | null>(null);
   const startMarkerRef = useRef<L.Marker | null>(null);
   const destMarkerRef = useRef<L.Marker | null>(null);
@@ -202,7 +206,7 @@ export function NavigationMap({
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
     tileLayerGroupRef.current = attachBaseTiles(map, mapStyle);
-    networkRendererRef.current = typeof L.canvas === 'function' ? L.canvas({ padding: 0.5 }) : null;
+    vectorRendererRef.current = typeof L.canvas === 'function' ? L.canvas({ padding: 0.5 }) : null;
     networkLayerRef.current = L.layerGroup().addTo(map);
     snapConnectorLayerRef.current = L.layerGroup().addTo(map);
     poiLayerRef.current = L.layerGroup().addTo(map);
@@ -243,23 +247,26 @@ export function NavigationMap({
     if (!layer) return;
     layer.clearLayers();
 
-    if (edges.length === 0) return;
+    if (!showNetworkOverlay || edges.length === 0) return;
+
+    const multiLatLngs: LatLngTuple[][] = [];
+    for (const edge of edges) {
+      if (edge.polyline && edge.polyline.length >= 2) {
+        multiLatLngs.push(edge.polyline.map((c) => [c.latitude, c.longitude]));
+      }
+    }
+    if (multiLatLngs.length === 0) return;
 
     const edgeStyle = NETWORK_EDGE_STYLES[mapStyle];
-    const canvasRenderer = networkRendererRef.current;
-    edges.forEach((edge) => {
-      if (edge.polyline && edge.polyline.length >= 2) {
-        const latlngs: LatLngTuple[] = edge.polyline.map((c) => [c.latitude, c.longitude]);
-        L.polyline(latlngs, {
-          color: edgeStyle.color,
-          weight: 2,
-          opacity: edgeStyle.opacity,
-          ...(canvasRenderer ? { renderer: canvasRenderer } : {}),
-          interactive: false,
-        }).addTo(layer);
-      }
-    });
-  }, [edges, mapStyle]);
+    const canvasRenderer = vectorRendererRef.current;
+    L.polyline(multiLatLngs, {
+      color: edgeStyle.color,
+      weight: 2,
+      opacity: edgeStyle.opacity,
+      ...(canvasRenderer ? { renderer: canvasRenderer } : {}),
+      interactive: false,
+    }).addTo(layer);
+  }, [edges, mapStyle, showNetworkOverlay]);
 
   useEffect(() => {
     const layer = poiLayerRef.current;
@@ -630,6 +637,20 @@ export function NavigationMap({
               <span className="inline-block h-2.5 w-2.5 rounded-full border border-rose-400 bg-rose-500/20" />
               <span className="text-rose-300">Vùng cấm phanh (d_min)</span>
             </div>
+          </div>
+          <div className="mt-3 border-t border-border pt-2.5">
+            <Toggle
+              pressed={showNetworkOverlay}
+              onPressedChange={setShowNetworkOverlay}
+              aria-label="Lưới đường OSM"
+              className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-secondary/70 px-3 text-[13px] font-medium text-secondary-foreground transition-colors hover:bg-accent hover:text-foreground data-pressed:border-primary/50 data-pressed:bg-primary/15 data-pressed:text-teal-300"
+              title="Bật/tắt lớp mạng lưới đường bộ OSM"
+            >
+              <span>Lưới đường OSM</span>
+              <span aria-hidden="true" className="font-mono text-[11px] uppercase opacity-80">
+                {showNetworkOverlay ? 'Bật' : 'Tắt'}
+              </span>
+            </Toggle>
           </div>
         </div>
       )}
