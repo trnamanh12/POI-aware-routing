@@ -132,6 +132,10 @@
   font-family: var(--font-sans);
 }
 
+.map-theme-dark .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(75%);
+}
+
 .leaflet-bar {
   border: 1px solid var(--border) !important;
   border-radius: 0.75rem !important;

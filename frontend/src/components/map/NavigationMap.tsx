@@ -27,24 +27,22 @@ interface TileLayerSpec {
   options: L.TileLayerOptions;
 }
 
-// Explicit maxNativeZoom lets Leaflet upscale beyond native coverage instead of requesting ArcGIS error tiles.
+// OpenStreetMap provides native tiles up to z19 without an API key watermark; dark mode styles .leaflet-tile-pane via CSS.
 const MAP_TILE_LAYERS: Record<MapStyle, TileLayerSpec> = {
   dark: {
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     options: {
-      subdomains: 'abcd',
       maxNativeZoom: 19,
       maxZoom: MAP_MAX_ZOOM,
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      attribution: '&copy; OpenStreetMap contributors',
     },
   },
   light: {
-    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     options: {
-      subdomains: 'abcd',
       maxNativeZoom: 19,
       maxZoom: MAP_MAX_ZOOM,
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      attribution: '&copy; OpenStreetMap contributors',
     },
   },
   satellite: {
@@ -66,8 +64,8 @@ const MAP_STYLE_OPTIONS: ReadonlyArray<{ value: MapStyle; label: string }> = [
 interface NavigationMapProps {
   edges: MapEdge[];
   pois: POI[];
-  startCoord: NamedCoordinate;
-  destCoord: NamedCoordinate;
+  startCoord: NamedCoordinate | null;
+  destCoord: NamedCoordinate | null;
   initialRoute: LatLngTuple[];
   leg1Route: LatLngTuple[];
   leg2Route: LatLngTuple[];
@@ -77,6 +75,7 @@ interface NavigationMapProps {
   progressPct: number;
   selectedPoi: SelectedPOI | null;
   clickPickState: ClickPickState;
+  rightPanelOpen?: boolean;
   onMapClickPick: (lat: number, lng: number) => void;
 }
 
@@ -136,6 +135,7 @@ export function NavigationMap({
   speedMps,
   selectedPoi,
   clickPickState,
+  rightPanelOpen = false,
   onMapClickPick,
 }: NavigationMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -274,30 +274,36 @@ export function NavigationMap({
 
     if (startMarkerRef.current) {
       map.removeLayer(startMarkerRef.current);
+      startMarkerRef.current = null;
     }
     if (destMarkerRef.current) {
       map.removeLayer(destMarkerRef.current);
+      destMarkerRef.current = null;
     }
 
-    const sIcon = L.divIcon({
-      className: '',
-      html: `<div class="w-7 h-7 rounded-full bg-emerald-600 border-2 border-white shadow-lg flex items-center justify-center text-white text-[11px] font-bold">S</div>`,
-      iconSize: [28, 28],
-      iconAnchor: [14, 14],
-    });
-    startMarkerRef.current = L.marker([startCoord.latitude, startCoord.longitude], {
-      icon: sIcon,
-    }).addTo(map);
+    if (startCoord) {
+      const sIcon = L.divIcon({
+        className: '',
+        html: `<div class="w-7 h-7 rounded-full bg-emerald-600 border-2 border-white shadow-lg flex items-center justify-center text-white text-[11px] font-bold">S</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+      });
+      startMarkerRef.current = L.marker([startCoord.latitude, startCoord.longitude], {
+        icon: sIcon,
+      }).addTo(map);
+    }
 
-    const dIcon = L.divIcon({
-      className: '',
-      html: `<div class="w-7 h-7 rounded-full bg-rose-600 border-2 border-white shadow-lg flex items-center justify-center text-white text-[11px] font-bold">D</div>`,
-      iconSize: [28, 28],
-      iconAnchor: [14, 14],
-    });
-    destMarkerRef.current = L.marker([destCoord.latitude, destCoord.longitude], {
-      icon: dIcon,
-    }).addTo(map);
+    if (destCoord) {
+      const dIcon = L.divIcon({
+        className: '',
+        html: `<div class="w-7 h-7 rounded-full bg-rose-600 border-2 border-white shadow-lg flex items-center justify-center text-white text-[11px] font-bold">D</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+      });
+      destMarkerRef.current = L.marker([destCoord.latitude, destCoord.longitude], {
+        icon: dIcon,
+      }).addTo(map);
+    }
   }, [startCoord, destCoord]);
 
   useEffect(() => {
@@ -344,7 +350,19 @@ export function NavigationMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !carPosition) return;
+    if (!map) return;
+
+    if (!carPosition) {
+      if (carMarkerRef.current) {
+        map.removeLayer(carMarkerRef.current);
+        carMarkerRef.current = null;
+      }
+      if (kinematicCircleRef.current) {
+        map.removeLayer(kinematicCircleRef.current);
+        kinematicCircleRef.current = null;
+      }
+      return;
+    }
 
     const dMinM = computeKinematicDMin(speedMps);
 
@@ -443,9 +461,9 @@ export function NavigationMap({
     <div className="relative h-full w-full">
       <div
         ref={containerRef}
-        className={`z-10 h-full w-full ${mapStyle === 'light' ? 'bg-[#e5e7eb]' : 'bg-background'} ${
-          clickPickState ? 'cursor-crosshair' : ''
-        }`}
+        className={`z-10 h-full w-full ${
+          mapStyle === 'dark' ? 'map-theme-dark bg-background' : mapStyle === 'light' ? 'bg-[#e5e7eb]' : 'bg-background'
+        } ${clickPickState ? 'cursor-crosshair' : ''}`}
       />
 
       <div className="absolute top-3 right-3 z-20 flex flex-wrap items-center justify-end gap-1.5 rounded-xl border border-border bg-[var(--panel-bg)] p-1 shadow-xl backdrop-blur-md">
@@ -520,7 +538,11 @@ export function NavigationMap({
       )}
 
       {legendOpen && (
-        <div className="absolute top-16 right-3 z-20 w-60 rounded-xl border border-border bg-[var(--panel-bg)] p-3.5 text-[13px] shadow-xl backdrop-blur-md">
+        <div
+          className={`absolute top-16 z-20 w-60 rounded-xl border border-border bg-[var(--panel-bg)] p-3.5 text-[13px] shadow-xl backdrop-blur-md transition-[right] duration-200 ${
+            rightPanelOpen ? 'right-3 lg:right-[360px]' : 'right-3'
+          }`}
+        >
           <div className="mb-2 border-b border-border pb-1.5 text-[13px] font-semibold text-foreground">
             Lớp điều hướng
           </div>

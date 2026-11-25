@@ -130,7 +130,7 @@ describe('NavigationMap tile layers and ui-sdk controls', () => {
     leafletMocks.bounds.extend.mockReturnValue(leafletMocks.bounds);
   });
 
-  test('configures CartoDB Dark Matter, CartoDB Voyager, and Esri World Imagery with explicit maxNativeZoom and maxZoom 20', async () => {
+  test('configures OpenStreetMap (dark/light) and Esri World Imagery (satellite) without API-key-gated Carto tiles', async () => {
     const user = userEvent.setup();
     render(<NavigationMap {...BASE_PROPS} />);
 
@@ -141,15 +141,15 @@ describe('NavigationMap tile layers and ui-sdk controls', () => {
 
     const darkCall = leafletMocks.tileLayerCalls.at(-1);
     expect(darkCall).toMatchObject({
-      url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-      options: expect.objectContaining({ subdomains: 'abcd', maxNativeZoom: 19, maxZoom: 20 }),
+      url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      options: expect.objectContaining({ maxNativeZoom: 19, maxZoom: 20 }),
     });
 
     await user.click(screen.getByRole('radio', { name: 'Sáng' }));
     const lightCall = leafletMocks.tileLayerCalls.at(-1);
     expect(lightCall).toMatchObject({
-      url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-      options: expect.objectContaining({ subdomains: 'abcd', maxNativeZoom: 19, maxZoom: 20 }),
+      url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      options: expect.objectContaining({ maxNativeZoom: 19, maxZoom: 20 }),
     });
 
     await user.click(screen.getByRole('radio', { name: 'Vệ tinh' }));
@@ -160,9 +160,24 @@ describe('NavigationMap tile layers and ui-sdk controls', () => {
     });
 
     for (const call of leafletMocks.tileLayerCalls) {
+      expect(call.url).not.toContain('basemaps.cartocdn.com');
       expect(call.url).not.toContain('World_Dark_Gray');
       expect(call.url).not.toContain('World_Street_Map');
     }
+  });
+
+  test('omits S/D and car markers when no route is active', () => {
+    render(
+      <NavigationMap
+        {...BASE_PROPS}
+        startCoord={null}
+        destCoord={null}
+        initialRoute={[]}
+        carPosition={null}
+      />
+    );
+    expect(leafletMocks.marker).not.toHaveBeenCalled();
+    expect(leafletMocks.polyline).not.toHaveBeenCalled();
   });
 
   test('an agent can discover all map controls, switch basemaps, and toggle map state', async () => {
@@ -192,7 +207,7 @@ describe('NavigationMap tile layers and ui-sdk controls', () => {
 
     expect(result.ok, result.error?.message).toBe(true);
     expect(
-      leafletMocks.tileLayerCalls.some((c) => c.url.includes('basemaps.cartocdn.com/rastertiles/voyager'))
+      leafletMocks.tileLayerCalls.some((c) => c.url === 'https://tile.openstreetmap.org/{z}/{x}/{y}.png')
     ).toBe(true);
     expect(leafletMocks.tileLayerCalls.at(-1)).toMatchObject({
       url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
