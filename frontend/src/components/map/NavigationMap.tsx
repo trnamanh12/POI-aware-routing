@@ -22,22 +22,33 @@ import type {
 type MapStyle = 'dark' | 'light' | 'satellite';
 
 const MAP_MAX_ZOOM = 20;
+const CUSTOM_DARK_TILE_URL = import.meta.env.VITE_DARK_TILE_URL?.trim() || '';
 
 interface TileLayerSpec {
   url: string;
   options: L.TileLayerOptions;
 }
 
-// OpenStreetMap provides native tiles up to z19 without an API key watermark; dark mode styles .leaflet-tile-pane via CSS.
+// OpenStreetMap provides native tiles up to z19 without an API key watermark; dark mode styles individual tiles via .map-tile-dark unless VITE_DARK_TILE_URL is set.
 const MAP_TILE_LAYERS: Record<MapStyle, TileLayerSpec> = {
-  dark: {
-    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    options: {
-      maxNativeZoom: 19,
-      maxZoom: MAP_MAX_ZOOM,
-      attribution: '&copy; OpenStreetMap contributors',
-    },
-  },
+  dark: CUSTOM_DARK_TILE_URL
+    ? {
+        url: CUSTOM_DARK_TILE_URL,
+        options: {
+          maxNativeZoom: 19,
+          maxZoom: MAP_MAX_ZOOM,
+          attribution: '&copy; OpenStreetMap contributors',
+        },
+      }
+    : {
+        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        options: {
+          maxNativeZoom: 19,
+          maxZoom: MAP_MAX_ZOOM,
+          className: 'map-tile-dark',
+          attribution: '&copy; OpenStreetMap contributors',
+        },
+      },
   light: {
     url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     options: {
@@ -514,17 +525,13 @@ export function NavigationMap({
   return (
     <div
       className={`relative h-full w-full ${
-        mapStyle === 'dark'
-          ? 'map-theme-dark bg-background'
-          : mapStyle === 'light'
-            ? 'bg-[#e5e7eb]'
-            : 'bg-background'
+        mapStyle === 'light' ? 'bg-[#e5e7eb]' : 'bg-background'
       } ${clickPickState ? 'map-pick-active' : ''}`}
     >
       {/* Keep container className static so React re-renders never overwrite Leaflet's .leaflet-container classes. */}
       <div ref={containerRef} className="z-10 h-full w-full" />
 
-      <div className="absolute top-3 right-3 z-20 flex flex-wrap items-center justify-end gap-1.5 rounded-xl border border-border bg-[var(--panel-bg)] p-1 shadow-xl backdrop-blur-md">
+      <div className="absolute top-3 right-3 z-20 flex flex-wrap items-center justify-end gap-1.5 rounded-xl border border-border bg-[var(--panel-bg)] p-1 shadow-xl">
         <Toggle
           pressed={followCar}
           onPressedChange={handleFollowCarChange}
@@ -587,7 +594,7 @@ export function NavigationMap({
         <div
           role="status"
           aria-live="polite"
-          className={`absolute top-16 left-3 z-20 rounded-xl border border-amber-500/45 bg-[var(--panel-bg)] px-3.5 py-2 text-[13px] font-medium text-amber-200 shadow-xl backdrop-blur-md lg:top-3 ${
+          className={`absolute top-16 left-3 z-20 rounded-xl border border-amber-500/45 bg-[var(--panel-bg)] px-3.5 py-2 text-[13px] font-medium text-amber-200 shadow-xl lg:top-3 ${
             leftPanelOpen ? 'lg:left-[388px]' : 'lg:left-48'
           }`}
         >
@@ -599,7 +606,7 @@ export function NavigationMap({
 
       {legendOpen && (
         <div
-          className={`absolute top-16 z-20 w-60 rounded-xl border border-border bg-[var(--panel-bg)] p-3.5 text-[13px] shadow-xl backdrop-blur-md transition-[right] duration-200 ${
+          className={`absolute top-16 z-20 w-60 rounded-xl border border-border bg-[var(--panel-bg)] p-3.5 text-[13px] shadow-xl transition-[right] duration-200 ${
             rightPanelOpen ? 'right-3 lg:right-[360px]' : 'right-3'
           }`}
         >

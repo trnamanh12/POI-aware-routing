@@ -261,4 +261,14 @@ describe('NavigationMap tile layers and ui-sdk controls', () => {
     await user.keyboard(' ');
     expect(legendToggle.getAttribute('aria-pressed')).toBe(String(!wasOpen));
   });
+
+  test('applies per-tile dark class instead of tile-pane CSS filter wrapper', () => {
+    const { container } = render(<NavigationMap {...BASE_PROPS} />);
+    expect((container.firstElementChild as HTMLElement).classList.contains('map-theme-dark')).toBe(
+      false
+    );
+    expect(leafletMocks.tileLayerCalls[0]?.options).toMatchObject({
+      className: 'map-tile-dark',
+    });
+  });
 });
