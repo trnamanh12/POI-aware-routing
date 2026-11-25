@@ -29,20 +29,66 @@ describe('In-Route Cockpit UI & Agent Readiness', () => {
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
         if (url.includes('/api/v1/map/network')) {
-          return new Response(JSON.stringify({ edges: [], pois: [] }), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          });
+          return new Response(
+            JSON.stringify({
+              edges: [],
+              pois: [],
+              total_edges: 3420,
+              max_snap_distance_m: 500,
+              coverage_bbox: {
+                lat_min: 20.92,
+                lon_min: 105.72,
+                lat_max: 21.12,
+                lon_max: 106.02,
+              },
+              default_origin: {
+                place_id: 'OSM_ORIGIN_VINHTUY',
+                name: 'Nút giao Vĩnh Tuy / Cổ Linh',
+                coordinate: { latitude: 21.01234, longitude: 105.82115 },
+              },
+              destination: {
+                place_id: 'DEST_OCEANPARK_MAIN',
+                name: 'Đại học VinUniversity · Ocean Park',
+                access_coordinate: { latitude: 20.9856, longitude: 105.945 },
+              },
+            }),
+            {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }
+          );
+        }
+        if (url.includes('/api/v1/places/search')) {
+          return new Response(
+            JSON.stringify({
+              geocoder_status: 'ok',
+              results: [
+                {
+                  place_id: 'PHOTON_AEON',
+                  label: 'Khu vực Aeon Mall Long Biên',
+                  subtitle: 'Long Biên, Hà Nội',
+                  latitude: 21.0205,
+                  longitude: 105.89,
+                  source: 'photon',
+                  in_corridor: true,
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
         }
         if (url.includes('/api/v1/route/plan')) {
           return new Response(
             JSON.stringify({
+              status: 'SUCCESS',
               coordinates: [
                 { latitude: 21.01234, longitude: 105.82115 },
                 { latitude: 20.9856, longitude: 105.945 },
               ],
               distance_meters: 14200,
               duration_sec: 1200,
+              start_snap_distance_m: 12.5,
+              dest_snap_distance_m: 8.4,
             }),
             { status: 200, headers: { 'Content-Type': 'application/json' } }
           );
@@ -83,7 +129,7 @@ describe('In-Route Cockpit UI & Agent Readiness', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(vi.mocked(fetch)).toHaveBeenCalledWith('/api/v1/map/network?network_type=sample');
+      expect(vi.mocked(fetch)).toHaveBeenCalledWith('/api/v1/map/network');
     });
     const initialPlanCalls = vi
       .mocked(fetch)
@@ -104,7 +150,6 @@ describe('In-Route Cockpit UI & Agent Readiness', () => {
       'Điểm đích (D)',
       'Vận tốc giả lập',
       'Nhịp mô phỏng',
-      'Chọn mạng lưới đường bộ',
       'Nhu cầu chặng dừng',
       'Khung nhìn buồng lái',
     ]) {
@@ -113,7 +158,7 @@ describe('In-Route Cockpit UI & Agent Readiness', () => {
 
     const result = await agent.act({
       steps: [
-        { ref: 'Điểm xuất phát (S)', action: 'setValue', args: ['Khu vực Aeon Mall Long Biên'] },
+        { ref: 'Điểm xuất phát (S)', action: 'setValue', args: ['Nút giao Vĩnh Tuy / Cổ Linh'] },
         { ref: 'Vận tốc giả lập', action: 'setValue', args: [75] },
         { ref: 'Nhịp mô phỏng', action: 'setValue', args: ['5x'] },
         {
@@ -142,5 +187,68 @@ describe('In-Route Cockpit UI & Agent Readiness', () => {
     });
     expect(collapseResult.ok, collapseResult.error?.message).toBe(true);
     expect(screen.getByRole('heading', { name: 'Bảng lệnh điều hướng nhanh' })).toBeTruthy();
+  });
+
+  test('fails loudly and disables driving when route plan returns OUT_OF_COVERAGE', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/api/v1/map/network')) {
+          return new Response(
+            JSON.stringify({
+              edges: [],
+              pois: [],
+              total_edges: 3420,
+              max_snap_distance_m: 500,
+              coverage_bbox: {
+                lat_min: 20.92,
+                lon_min: 105.72,
+                lat_max: 21.12,
+                lon_max: 106.02,
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        if (url.includes('/api/v1/route/plan')) {
+          return new Response(
+            JSON.stringify({
+              status: 'OUT_OF_COVERAGE',
+              error_code: 'ORIGIN_OUT_OF_COVERAGE',
+              detail: 'Điểm xuất phát (S) cách mạng lưới đường khả dụng 580000m (giới hạn 500m).',
+              coordinates: [],
+              edge_ids: [],
+              distance_meters: 0,
+              duration_sec: 0,
+              start_snap_distance_m: 580000,
+              dest_snap_distance_m: 15,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        return new Response(JSON.stringify({}), { status: 200 });
+      })
+    );
+
+    const agent = createAgent();
+    render(<App />);
+
+    await waitFor(() => {
+      expect(vi.mocked(fetch)).toHaveBeenCalledWith('/api/v1/map/network');
+    });
+
+    const planRes = await agent.act({
+      steps: [{ ref: 'Vẽ tuyến S → D', action: 'press' }],
+    });
+    expect(planRes.ok, planRes.error?.message).toBe(true);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Không thể định tuyến \(OUT_OF_COVERAGE\)/i)).toBeTruthy();
+      expect(screen.getByText('Ngoài vùng phủ')).toBeTruthy();
+    });
+
+    const driveButton = screen.getByRole('button', { name: /Bắt đầu lái/i }) as HTMLButtonElement;
+    expect(driveButton.disabled).toBe(true);
   });
 });

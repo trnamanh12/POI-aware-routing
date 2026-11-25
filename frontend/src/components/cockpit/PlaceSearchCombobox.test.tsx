@@ -8,21 +8,21 @@ import { PlaceSearchCombobox } from './PlaceSearchCombobox';
 
 const DEFAULT_PLACES: PlaceCandidate[] = [
   {
-    place_id: 'S_VINHTUY',
+    place_id: 'OSM_ORIGIN_VINHTUY',
     label: 'Nút giao Vĩnh Tuy / Cổ Linh',
-    subtitle: 'Điểm mẫu · Quận Long Biên, Hà Nội',
+    subtitle: 'Điểm xuất phát mặc định · OSM Hà Nội',
     latitude: 21.01234,
     longitude: 105.82115,
-    source: 'preset',
+    source: 'corridor_poi',
     in_corridor: true,
   },
   {
     place_id: 'S_AEON',
     label: 'Khu vực Aeon Mall Long Biên',
-    subtitle: 'Điểm mẫu · Long Biên, Hà Nội',
+    subtitle: 'Long Biên, Hà Nội',
     latitude: 21.0205,
     longitude: 105.89,
-    source: 'preset',
+    source: 'corridor_poi',
     in_corridor: true,
   },
 ];
@@ -43,6 +43,7 @@ describe('PlaceSearchCombobox', () => {
       vi.fn(async () => {
         return new Response(
           JSON.stringify({
+            geocoder_status: 'ok',
             results: [
               {
                 place_id: 'PHOTON_R_9421131',
@@ -67,7 +68,6 @@ describe('PlaceSearchCombobox', () => {
         placeholder="Nhập địa chỉ hoặc chọn điểm..."
         selectedPlace={DEFAULT_PLACES[0]}
         defaultPlaces={DEFAULT_PLACES}
-        networkType="sample"
         onSelectPlace={onSelectPlace}
       />
     );
@@ -78,7 +78,7 @@ describe('PlaceSearchCombobox', () => {
 
     await waitFor(() => {
       expect(vi.mocked(fetch)).toHaveBeenCalledWith(
-        '/api/v1/places/search?q=Hoan%20Kiem&network_type=sample&limit=8',
+        '/api/v1/places/search?q=Hoan%20Kiem&limit=8',
         expect.objectContaining({ signal: expect.any(AbortSignal) })
       );
     });
@@ -96,7 +96,51 @@ describe('PlaceSearchCombobox', () => {
     );
   });
 
-  test('an agent can discover the place search combobox and select a preset by label', async () => {
+  test('renders persistent out-of-coverage badge and surfaces geocoder outages', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        return new Response(
+          JSON.stringify({
+            geocoder_status: 'unavailable',
+            results: [],
+            error_detail: 'Photon HTTP 503',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      })
+    );
+
+    render(
+      <PlaceSearchCombobox
+        label="Điểm đích (D)"
+        dotColorClass="bg-rose-400"
+        placeholder="Nhập địa chỉ..."
+        selectedPlace={{
+          ...DEFAULT_PLACES[0],
+          label: 'Đà Nẵng',
+          in_corridor: false,
+        }}
+        defaultPlaces={DEFAULT_PLACES}
+        onSelectPlace={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Ngoài vùng phủ')).toBeTruthy();
+
+    const input = screen.getByRole('combobox', { name: 'Điểm đích (D)' });
+    await user.clear(input);
+    await user.type(input, 'Da Nang');
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Mất kết nối geocoder trực tuyến/i)
+      ).toBeTruthy();
+    });
+  });
+
+  test('an agent can discover the place search combobox and select a default place by label', async () => {
     const onSelectPlace = vi.fn();
 
     function Harness() {
@@ -108,7 +152,6 @@ describe('PlaceSearchCombobox', () => {
           placeholder="Nhập địa chỉ đích..."
           selectedPlace={selected}
           defaultPlaces={DEFAULT_PLACES}
-          networkType="sample"
           onSelectPlace={(place) => {
             setSelected(place);
             onSelectPlace(place);

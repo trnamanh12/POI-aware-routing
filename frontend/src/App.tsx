@@ -77,17 +77,19 @@ import {
   computeBearing,
   computeKinematicDMin,
   getHaversineDist,
+  isCoordinateInCoverage,
   parseGeometryPolyline,
   type LatLngTuple,
 } from '@/lib/geo';
 import type {
   ClickPickState,
+  Coordinate,
+  CoverageBBox,
   LogEntry,
   MapEdge,
   MapNetworkResponse,
   NamedCoordinate,
   NavigationPlan,
-  NetworkType,
   POI,
   PlaceCandidate,
   PlanInitialRouteResponse,
@@ -99,56 +101,25 @@ import type {
   TelemetryWSIncoming,
 } from '@/types/telemetry';
 
-const DEFAULT_START_PLACES: PlaceCandidate[] = [
-  {
-    place_id: 'S_VINHTUY',
-    label: 'Nút giao Vĩnh Tuy / Cổ Linh',
-    subtitle: 'Điểm mẫu · Quận Long Biên, Hà Nội',
-    latitude: 21.01234,
-    longitude: 105.82115,
-    source: 'preset',
-    in_corridor: true,
-  },
-  {
-    place_id: 'S_AEON',
-    label: 'Khu vực Aeon Mall Long Biên',
-    subtitle: 'Điểm mẫu · Cổ Linh, Long Biên, Hà Nội',
-    latitude: 21.0205,
-    longitude: 105.89,
-    source: 'preset',
-    in_corridor: true,
-  },
-  {
-    place_id: 'S_COLINH_MID',
-    label: 'Đường Cổ Linh (Trạm Petrolimex)',
-    subtitle: 'Điểm mẫu · Long Biên, Hà Nội',
-    latitude: 21.0214,
-    longitude: 105.901,
-    source: 'preset',
-    in_corridor: true,
-  },
-];
+const INITIAL_ORIGIN_PLACE: PlaceCandidate = {
+  place_id: 'OSM_ORIGIN_VINHTUY',
+  label: 'Nút giao Vĩnh Tuy / Cổ Linh',
+  subtitle: 'Điểm xuất phát mặc định · OSM Hà Nội',
+  latitude: 21.01234,
+  longitude: 105.82115,
+  source: 'corridor_poi',
+  in_corridor: true,
+};
 
-const DEFAULT_DEST_PLACES: PlaceCandidate[] = [
-  {
-    place_id: 'D_VINUNI',
-    label: 'Đại học VinUniversity Ocean Park',
-    subtitle: 'Đích mẫu · Gia Lâm, Hà Nội',
-    latitude: 20.9856,
-    longitude: 105.945,
-    source: 'preset',
-    in_corridor: true,
-  },
-  {
-    place_id: 'D_OCEANPARK_GATE',
-    label: 'Cổng chào Vinhomes Ocean Park 1',
-    subtitle: 'Đích mẫu · Gia Lâm, Hà Nội',
-    latitude: 20.995,
-    longitude: 105.938,
-    source: 'preset',
-    in_corridor: true,
-  },
-];
+const INITIAL_DEST_PLACE: PlaceCandidate = {
+  place_id: 'DEST_OCEANPARK_MAIN',
+  label: 'Đại học VinUniversity · Ocean Park',
+  subtitle: 'Đích đến mặc định · OSM Hà Nội',
+  latitude: 20.9856,
+  longitude: 105.945,
+  source: 'corridor_poi',
+  in_corridor: true,
+};
 
 const SIM_RATES: SimRate[] = [1, 2, 5, 10];
 const MOBILE_SNAP_POINTS: Array<number | string> = [0.16, 0.58, 0.92];
@@ -180,12 +151,24 @@ export function App() {
   const isDesktop = useIsDesktop();
   const [toaster] = useState(() => createToaster({ duration: 4200 }));
 
-  const [networkType, setNetworkType] = useState<NetworkType>('sample');
   const [edges, setEdges] = useState<MapEdge[]>([]);
   const [pois, setPois] = useState<POI[]>([]);
+  const [coverageBbox, setCoverageBbox] = useState<CoverageBBox | null>(null);
+  const [maxSnapDistanceM, setMaxSnapDistanceM] = useState<number>(500);
+  const [totalNetworkEdges, setTotalNetworkEdges] = useState<number>(0);
+  const [edgesTruncated, setEdgesTruncated] = useState<boolean>(false);
+  const [networkError, setNetworkError] = useState<string | null>(null);
 
-  const [startPlace, setStartPlace] = useState<PlaceCandidate>(DEFAULT_START_PLACES[0]);
-  const [destPlace, setDestPlace] = useState<PlaceCandidate>(DEFAULT_DEST_PLACES[0]);
+  const [startPlace, setStartPlace] = useState<PlaceCandidate>(INITIAL_ORIGIN_PLACE);
+  const [destPlace, setDestPlace] = useState<PlaceCandidate>(INITIAL_DEST_PLACE);
+  const [defaultOriginCandidate, setDefaultOriginCandidate] =
+    useState<PlaceCandidate>(INITIAL_ORIGIN_PLACE);
+  const [defaultDestCandidate, setDefaultDestCandidate] =
+    useState<PlaceCandidate>(INITIAL_DEST_PLACE);
+  const [routeAlert, setRouteAlert] = useState<{ status: string; message: string } | null>(null);
+  const [snappedStart, setSnappedStart] = useState<Coordinate | null>(null);
+  const [snappedDest, setSnappedDest] = useState<Coordinate | null>(null);
+  const [snapInfo, setSnapInfo] = useState<{ startM?: number; destM?: number } | null>(null);
   const startCoord: NamedCoordinate = useMemo(
     () => ({
       latitude: startPlace.latitude,
@@ -329,7 +312,7 @@ export function App() {
     sendTelemetry,
     updateLocalTelemetry,
   } = useTelemetryWebSocket({
-    tripId: networkType === 'osm' ? `${tripId}_OSM` : tripId,
+    tripId,
     enabled: true,
     onNotification: (msg, _state, meta) => {
       logEvent(`WS State Machine: ${msg}`);
@@ -406,11 +389,7 @@ export function App() {
   }, [isDriving, sendTelemetry, updateLocalTelemetry]);
 
   const computeAndDrawInitialRoute = useCallback(
-    async (
-      start: NamedCoordinate = startCoord,
-      dest: NamedCoordinate = destCoord,
-      netType: NetworkType = networkType
-    ) => {
+    async (start: NamedCoordinate = startCoord, dest: NamedCoordinate = destCoord) => {
       logEvent(`Đang tính tuyến tối ưu từ ${start.name} tới ${dest.name}...`);
       try {
         const res = await fetch('/api/v1/route/plan', {
@@ -419,70 +398,187 @@ export function App() {
           body: JSON.stringify({
             start_coordinate: { latitude: start.latitude, longitude: start.longitude },
             destination_coordinate: { latitude: dest.latitude, longitude: dest.longitude },
-            network_type: netType,
           }),
         });
         const data = (await res.json()) as PlanInitialRouteResponse;
-        if (data.coordinates && data.coordinates.length > 0) {
-          const coords: LatLngTuple[] = data.coordinates.map((c) => [c.latitude, c.longitude]);
-          setInitialRoute(coords);
+        if (!res.ok) {
+          const errMsg = data.detail || `Lỗi máy chủ định tuyến (HTTP ${res.status}).`;
+          setIsDriving(false);
+          setInitialRoute([]);
           setLeg1Route([]);
           setLeg2Route([]);
-          setActivePath(coords);
+          setActivePath([]);
           setPathIndex(0);
+          setCarPosition(null);
+          setHasPlannedRoute(false);
+          setSnappedStart(null);
+          setSnappedDest(null);
+          setSnapInfo(null);
+          setRouteAlert({ status: `HTTP_${res.status}`, message: errMsg });
+          setSimStatusLabel('CHỜ XUẤT PHÁT');
+          logEvent(`Lỗi định tuyến: ${errMsg}`);
+          setTtsMessage(errMsg);
+          toaster.error('Lỗi định tuyến', { description: errMsg });
+          return;
+        }
+
+        const routeStatus = data.status ?? 'SUCCESS';
+        if (routeStatus !== 'SUCCESS' || !data.coordinates || data.coordinates.length < 2) {
+          const errMsg =
+            data.detail ||
+            (routeStatus === 'OUT_OF_COVERAGE'
+              ? 'Điểm xuất phát hoặc điểm đích nằm ngoài phạm vi mạng lưới đường OSM.'
+              : 'Không tìm thấy lộ trình hợp lệ theo chiều lưu thông từ S tới D.');
+          setIsDriving(false);
+          setInitialRoute([]);
+          setLeg1Route([]);
+          setLeg2Route([]);
+          setActivePath([]);
+          setPathIndex(0);
+          setCarPosition(null);
           setSelectedPoi(null);
           setNavigationPlan(null);
           setShowFloatingCard(false);
           setHasBackendSession(false);
-          setHasPlannedRoute(true);
-
-          const initialHeading =
-            coords.length >= 2
-              ? computeBearing(coords[0][0], coords[0][1], coords[1][0], coords[1][1])
-              : 80.0;
-          setCarPosition(coords[0]);
-          setCarHeading(initialHeading);
+          setHasPlannedRoute(false);
+          setSnappedStart(null);
+          setSnappedDest(null);
+          setSnapInfo({
+            startM: data.start_snap_distance_m,
+            destM: data.dest_snap_distance_m,
+          });
+          setRouteAlert({ status: routeStatus, message: errMsg });
           setSimStatusLabel('CHỜ XUẤT PHÁT');
 
-          const distKm = (data.distance_meters / 1000).toFixed(2);
-          const mins = (data.duration_sec / 60).toFixed(1);
-          logEvent(`Tuyến ban đầu sẵn sàng: ${distKm} km · ${mins} phút.`);
-          setTtsMessage(
-            `Lộ trình từ ${start.name} về ${dest.name} đã sẵn sàng. Nhấn Bắt đầu lái xe.`
-          );
+          if (data.error_code === 'ORIGIN_OUT_OF_COVERAGE') {
+            setStartPlace((prev) => ({ ...prev, in_corridor: false }));
+          } else if (data.error_code === 'DESTINATION_OUT_OF_COVERAGE') {
+            setDestPlace((prev) => ({ ...prev, in_corridor: false }));
+          }
+
+          logEvent(`Từ chối tuyến (${routeStatus}): ${errMsg}`);
+          setTtsMessage(errMsg);
+          toaster.error('Không thể lập lộ trình', { description: errMsg });
+          return;
         }
+
+        const coords: LatLngTuple[] = data.coordinates.map((c) => [c.latitude, c.longitude]);
+        setRouteAlert(null);
+        setInitialRoute(coords);
+        setLeg1Route([]);
+        setLeg2Route([]);
+        setActivePath(coords);
+        setPathIndex(0);
+        setSelectedPoi(null);
+        setNavigationPlan(null);
+        setShowFloatingCard(false);
+        setHasBackendSession(false);
+        setHasPlannedRoute(true);
+        setSnappedStart(data.snapped_start ?? null);
+        setSnappedDest(data.snapped_destination ?? null);
+        setSnapInfo({
+          startM: data.start_snap_distance_m,
+          destM: data.dest_snap_distance_m,
+        });
+        setStartPlace((prev) => ({ ...prev, in_corridor: true }));
+        setDestPlace((prev) => ({ ...prev, in_corridor: true }));
+
+        const initialHeading =
+          coords.length >= 2
+            ? computeBearing(coords[0][0], coords[0][1], coords[1][0], coords[1][1])
+            : 80.0;
+        setCarPosition(coords[0]);
+        setCarHeading(initialHeading);
+        setSimStatusLabel('CHỜ XUẤT PHÁT');
+
+        const distKm = (data.distance_meters / 1000).toFixed(2);
+        const mins = (data.duration_sec / 60).toFixed(1);
+        logEvent(`Tuyến ban đầu sẵn sàng: ${distKm} km · ${mins} phút.`);
+        setTtsMessage(
+          `Lộ trình từ ${start.name} về ${dest.name} đã sẵn sàng. Nhấn Bắt đầu lái xe.`
+        );
       } catch (err) {
         console.error('Initial route calculation failed:', err);
-        logEvent('Không thể kết nối API /api/v1/route/plan.');
-        toaster.error('Lỗi kết nối tuyến đường', {
-          description: 'Không thể gọi API /api/v1/route/plan.',
-        });
+        const errMsg = 'Không thể kết nối API /api/v1/route/plan.';
+        setIsDriving(false);
+        setHasPlannedRoute(false);
+        setActivePath([]);
+        setRouteAlert({ status: 'NETWORK_ERROR', message: errMsg });
+        logEvent(errMsg);
+        setTtsMessage(errMsg);
+        toaster.error('Lỗi kết nối tuyến đường', { description: errMsg });
       }
     },
-    [startCoord, destCoord, networkType, logEvent, toaster]
+    [startCoord, destCoord, logEvent, toaster]
   );
 
-  const loadNetwork = useCallback(
-    async (netType: NetworkType, planRoute = false) => {
-      try {
-        const res = await fetch(`/api/v1/map/network?network_type=${netType}`);
-        const data = (await res.json()) as MapNetworkResponse;
-        setEdges(data.edges ?? []);
-        setPois(data.pois ?? []);
-        if (planRoute) {
-          await computeAndDrawInitialRoute(startCoord, destCoord, netType);
+  const loadNetwork = useCallback(async () => {
+    try {
+      const res = await fetch('/api/v1/map/network');
+      if (!res.ok) {
+        let detail = `Không thể nạp mạng lưới OSM (HTTP ${res.status}).`;
+        try {
+          const errJson = (await res.json()) as { detail?: string };
+          if (errJson.detail) detail = errJson.detail;
+        } catch {
+          // ignore non-JSON body
         }
-      } catch (err) {
-        console.error('Network load error:', err);
-        logEvent('Không thể tải dữ liệu mạng lưới từ /api/v1/map/network.');
+        setNetworkError(detail);
+        setEdges([]);
+        setPois([]);
+        logEvent(`Lỗi mạng lưới OSM: ${detail}`);
+        setTtsMessage(detail);
+        toaster.error('Lỗi nạp mạng lưới OSM', { description: detail });
+        return;
       }
-    },
-    [computeAndDrawInitialRoute, startCoord, destCoord, logEvent]
-  );
+
+      const data = (await res.json()) as MapNetworkResponse;
+      setNetworkError(null);
+      setEdges(data.edges ?? []);
+      setPois(data.pois ?? []);
+      setCoverageBbox(data.coverage_bbox ?? null);
+      setMaxSnapDistanceM(data.max_snap_distance_m ?? 500);
+      setTotalNetworkEdges(data.total_edges ?? data.edges?.length ?? 0);
+      setEdgesTruncated(Boolean(data.edges_truncated));
+
+      if (data.default_origin) {
+        const originCandidate: PlaceCandidate = {
+          place_id: data.default_origin.place_id,
+          label: data.default_origin.name,
+          subtitle: 'Điểm xuất phát mặc định · OSM Hà Nội',
+          latitude: data.default_origin.coordinate.latitude,
+          longitude: data.default_origin.coordinate.longitude,
+          source: 'corridor_poi',
+          in_corridor: true,
+        };
+        setDefaultOriginCandidate(originCandidate);
+        setStartPlace(originCandidate);
+      }
+      if (data.destination) {
+        const destCandidate: PlaceCandidate = {
+          place_id: data.destination.place_id,
+          label: data.destination.name,
+          subtitle: 'Đích đến mặc định · OSM Hà Nội',
+          latitude: data.destination.access_coordinate.latitude,
+          longitude: data.destination.access_coordinate.longitude,
+          source: 'corridor_poi',
+          in_corridor: true,
+        };
+        setDefaultDestCandidate(destCandidate);
+        setDestPlace(destCandidate);
+      }
+    } catch (err) {
+      console.error('Network load error:', err);
+      const msg = 'Không thể tải dữ liệu mạng lưới từ /api/v1/map/network.';
+      setNetworkError(msg);
+      logEvent(msg);
+      toaster.error('Lỗi kết nối mạng lưới', { description: msg });
+    }
+  }, [logEvent, toaster]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void loadNetwork('sample', false);
+      void loadNetwork();
     }, 0);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -632,6 +728,14 @@ export function App() {
 
   const handleMapClickPick = useCallback(
     (lat: number, lng: number) => {
+      const inCoverage = isCoordinateInCoverage(
+        lat,
+        lng,
+        coverageBbox,
+        edges,
+        edgesTruncated,
+        maxSnapDistanceM
+      );
       if (clickPickState === 'start') {
         const nextStartPlace: PlaceCandidate = {
           place_id: `MAP_PICK_S_${lat.toFixed(4)}_${lng.toFixed(4)}`,
@@ -640,11 +744,13 @@ export function App() {
           latitude: lat,
           longitude: lng,
           source: 'map_pick',
-          in_corridor: true,
+          in_corridor: inCoverage,
         };
         setStartPlace(nextStartPlace);
         setClickPickState('dest');
-        logEvent(`Đã đặt S (${lat.toFixed(4)}, ${lng.toFixed(4)}). Nhấp tiếp để chọn Đích D.`);
+        logEvent(
+          `Đã đặt S (${lat.toFixed(4)}, ${lng.toFixed(4)})${inCoverage ? '' : ' [Ngoài vùng phủ]'}. Nhấp tiếp để chọn Đích D.`
+        );
       } else if (clickPickState === 'dest') {
         const nextDestPlace: PlaceCandidate = {
           place_id: `MAP_PICK_D_${lat.toFixed(4)}_${lng.toFixed(4)}`,
@@ -653,7 +759,7 @@ export function App() {
           latitude: lat,
           longitude: lng,
           source: 'map_pick',
-          in_corridor: true,
+          in_corridor: inCoverage,
         };
         const nextDest: NamedCoordinate = {
           latitude: lat,
@@ -662,11 +768,22 @@ export function App() {
         };
         setDestPlace(nextDestPlace);
         setClickPickState(null);
-        logEvent(`Đã đặt D (${lat.toFixed(4)}, ${lng.toFixed(4)}). Đang tính tuyến đường...`);
-        void computeAndDrawInitialRoute(startCoord, nextDest, networkType);
+        logEvent(
+          `Đã đặt D (${lat.toFixed(4)}, ${lng.toFixed(4)})${inCoverage ? '' : ' [Ngoài vùng phủ]'}. Đang tính tuyến đường...`
+        );
+        void computeAndDrawInitialRoute(startCoord, nextDest);
       }
     },
-    [clickPickState, startCoord, networkType, computeAndDrawInitialRoute, logEvent]
+    [
+      clickPickState,
+      coverageBbox,
+      edges,
+      edgesTruncated,
+      maxSnapDistanceM,
+      startCoord,
+      computeAndDrawInitialRoute,
+      logEvent,
+    ]
   );
 
   const handleToggleClickPick = useCallback(() => {
@@ -688,9 +805,9 @@ export function App() {
         longitude: place.longitude,
         name: place.label,
       };
-      void computeAndDrawInitialRoute(nextStart, destCoord, networkType);
+      void computeAndDrawInitialRoute(nextStart, destCoord);
     },
-    [computeAndDrawInitialRoute, destCoord, networkType]
+    [computeAndDrawInitialRoute, destCoord]
   );
 
   const handleSelectDestPlace = useCallback(
@@ -701,14 +818,35 @@ export function App() {
         longitude: place.longitude,
         name: place.label,
       };
-      void computeAndDrawInitialRoute(startCoord, nextDest, networkType);
+      void computeAndDrawInitialRoute(startCoord, nextDest);
     },
-    [computeAndDrawInitialRoute, startCoord, networkType]
+    [computeAndDrawInitialRoute, startCoord]
   );
 
   const handleSwapEndpoints = useCallback(() => {
-    const prevStart = startPlace;
-    const prevDest = destPlace;
+    const nextStartInCoverage = coverageBbox
+      ? isCoordinateInCoverage(
+          destPlace.latitude,
+          destPlace.longitude,
+          coverageBbox,
+          edges,
+          edgesTruncated,
+          maxSnapDistanceM
+        )
+      : destPlace.in_corridor;
+    const nextDestInCoverage = coverageBbox
+      ? isCoordinateInCoverage(
+          startPlace.latitude,
+          startPlace.longitude,
+          coverageBbox,
+          edges,
+          edgesTruncated,
+          maxSnapDistanceM
+        )
+      : startPlace.in_corridor;
+
+    const prevStart: PlaceCandidate = { ...startPlace, in_corridor: nextDestInCoverage };
+    const prevDest: PlaceCandidate = { ...destPlace, in_corridor: nextStartInCoverage };
     setStartPlace(prevDest);
     setDestPlace(prevStart);
     const nextStart: NamedCoordinate = {
@@ -722,17 +860,17 @@ export function App() {
       name: prevStart.label,
     };
     logEvent(`Đảo chiều hành trình: ${nextStart.name} → ${nextDest.name}.`);
-    void computeAndDrawInitialRoute(nextStart, nextDest, networkType);
-  }, [startPlace, destPlace, computeAndDrawInitialRoute, networkType, logEvent]);
-
-  const handleSwitchNetwork = useCallback(
-    (nextNet: NetworkType) => {
-      setNetworkType(nextNet);
-      void loadNetwork(nextNet, hasPlannedRoute);
-      toaster.info(nextNet === 'osm' ? 'Mạng lưới OSM Quốc Gia' : 'Mạng lưới Hà Nội Corridor');
-    },
-    [loadNetwork, hasPlannedRoute, toaster]
-  );
+    void computeAndDrawInitialRoute(nextStart, nextDest);
+  }, [
+    startPlace,
+    destPlace,
+    coverageBbox,
+    edges,
+    edgesTruncated,
+    maxSnapDistanceM,
+    computeAndDrawInitialRoute,
+    logEvent,
+  ]);
 
   const handleExecuteQuery = useCallback(
     async (queryText: string) => {
@@ -749,7 +887,7 @@ export function App() {
       setTtsMessage('Đang tìm trạm dừng phù hợp phía trước...');
 
       const payload: RecommendPOIRequest = {
-        trip_id: networkType === 'osm' ? `${tripId}_OSM` : tripId,
+        trip_id: tripId,
         vehicle_telemetry: {
           latitude: currentPos[0],
           longitude: currentPos[1],
@@ -777,6 +915,19 @@ export function App() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
+        if (!res.ok) {
+          let detail = `Lỗi trợ lý gợi ý (HTTP ${res.status}).`;
+          try {
+            const errBody = (await res.json()) as { detail?: string };
+            if (errBody.detail) detail = errBody.detail;
+          } catch {
+            // ignore non-JSON body
+          }
+          logEvent(`Lỗi /api/v1/recommend: ${detail}`);
+          setTtsMessage(detail);
+          toaster.error('Lỗi trợ lý gợi ý', { description: detail });
+          return;
+        }
         const data = (await res.json()) as RecommendPOIResponse;
 
         if (data.status === 'SUCCESS' && data.selected_poi && data.navigation_plan) {
@@ -800,9 +951,9 @@ export function App() {
             `Gợi ý: ${selected.name} (+${(selected.detour_seconds / 60).toFixed(1)} phút). Chờ xác nhận (15s).`
           );
         } else {
-          logEvent(`Phản hồi: ${data.text_notification}`);
+          logEvent(`Phản hồi (${data.status}): ${data.text_notification}`);
           setTtsMessage(data.text_notification);
-          toaster.info('Không tìm thấy trạm phù hợp', { description: data.text_notification });
+          toaster.info('Không thể gợi ý trạm dừng', { description: data.text_notification });
         }
       } catch (err) {
         console.error('In-flight reroute error:', err);
@@ -818,7 +969,6 @@ export function App() {
       startCoord,
       simRate,
       logEvent,
-      networkType,
       tripId,
       speedKmh,
       carHeading,
@@ -827,7 +977,7 @@ export function App() {
     ]
   );
 
-  const effectiveTripId = networkType === 'osm' ? `${tripId}_OSM` : tripId;
+  const effectiveTripId = tripId;
 
   const handleAcceptStop = async () => {
     if (!pendingRecommendation) return;
@@ -988,12 +1138,6 @@ export function App() {
             setMobileSnap(0.58);
           }
           break;
-        case 'net-sample':
-          handleSwitchNetwork('sample');
-          break;
-        case 'net-osm':
-          handleSwitchNetwork('osm');
-          break;
         case 'export-json':
           handleExportTestCase();
           break;
@@ -1007,7 +1151,6 @@ export function App() {
       handleResetTrip,
       handleToggleClickPick,
       isDesktop,
-      handleSwitchNetwork,
       handleExportTestCase,
     ]
   );
@@ -1059,8 +1202,7 @@ export function App() {
               dotColorClass="bg-emerald-400"
               placeholder="Nhập địa chỉ hoặc chọn điểm xuất phát..."
               selectedPlace={startPlace}
-              defaultPlaces={DEFAULT_START_PLACES}
-              networkType={networkType}
+              defaultPlaces={[defaultOriginCandidate]}
               onSelectPlace={handleSelectStartPlace}
             />
 
@@ -1081,10 +1223,36 @@ export function App() {
               dotColorClass="bg-rose-400"
               placeholder="Nhập địa chỉ hoặc chọn điểm đích..."
               selectedPlace={destPlace}
-              defaultPlaces={DEFAULT_DEST_PLACES}
-              networkType={networkType}
+              defaultPlaces={[defaultDestCandidate]}
               onSelectPlace={handleSelectDestPlace}
             />
+
+            {(networkError || routeAlert || !startPlace.in_corridor || !destPlace.in_corridor) && (
+              <div
+                role="alert"
+                className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[13px] ${
+                  networkError || routeAlert
+                    ? 'border-rose-500/45 bg-rose-500/12 text-rose-200'
+                    : 'border-amber-500/45 bg-amber-500/12 text-amber-200'
+                }`}
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <div className="min-w-0 space-y-0.5">
+                  <div className="font-medium">
+                    {networkError
+                      ? 'Mạng lưới OSM lỗi'
+                      : routeAlert
+                        ? `Không thể định tuyến (${routeAlert.status})`
+                        : 'Điểm đã chọn nằm ngoài vùng phủ OSM'}
+                  </div>
+                  <div className="text-[12px] opacity-90">
+                    {networkError ??
+                      routeAlert?.message ??
+                      `Một hoặc cả hai điểm S/D cách mạng lưới đường quá ${maxSnapDistanceM}m.`}
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="flex items-center gap-2">
               <Button
@@ -1106,6 +1274,10 @@ export function App() {
                     setActivePath([]);
                     setPathIndex(0);
                     setCarPosition(null);
+                    setSnappedStart(null);
+                    setSnappedDest(null);
+                    setSnapInfo(null);
+                    setRouteAlert(null);
                     setSelectedPoi(null);
                     setNavigationPlan(null);
                     setShowFloatingCard(false);
@@ -1134,10 +1306,11 @@ export function App() {
           <div className="flex items-center gap-2">
             <Button
               onClick={handleToggleDrive}
-              className={`flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg px-3 text-[13px] font-semibold transition-colors ${
+              disabled={activePath.length < 2}
+              className={`flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                 isDriving
-                  ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
-                  : 'bg-primary text-primary-foreground hover:bg-teal-400'
+                  ? 'cursor-pointer bg-amber-400 text-slate-950 hover:bg-amber-300'
+                  : 'cursor-pointer bg-primary text-primary-foreground hover:bg-teal-400'
               }`}
             >
               {isDriving ? (
@@ -1231,12 +1404,17 @@ export function App() {
       clickPickState,
       startPlace,
       destPlace,
-      networkType,
+      defaultOriginCandidate,
+      defaultDestCandidate,
+      networkError,
+      routeAlert,
+      maxSnapDistanceM,
       handleSelectStartPlace,
       handleSelectDestPlace,
       handleSwapEndpoints,
       hasPlannedRoute,
       computeAndDrawInitialRoute,
+      activePath.length,
       speedKmh,
       handleToggleDrive,
       isDriving,
@@ -1267,10 +1445,15 @@ export function App() {
           </div>
 
           <dl className="space-y-2 text-[13px]">
-            <div className="flex justify-between gap-2">
+            <div className="flex items-center justify-between gap-2">
               <dt className="text-muted-foreground">Xuất phát (S)</dt>
-              <dd className="max-w-[175px] truncate font-medium text-foreground">
-                {startCoord.name}
+              <dd className="flex max-w-[195px] items-center gap-1.5 font-medium text-foreground">
+                <span className="truncate">{startCoord.name}</span>
+                {!startPlace.in_corridor && (
+                  <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] text-amber-300">
+                    Ngoài vùng
+                  </span>
+                )}
               </dd>
             </div>
             <div className="flex justify-between gap-2">
@@ -1285,12 +1468,25 @@ export function App() {
                 {selectedPoi ? selectedPoi.name : 'Chưa chèn'}
               </dd>
             </div>
-            <div className="flex justify-between gap-2">
+            <div className="flex items-center justify-between gap-2">
               <dt className="text-muted-foreground">Đích cuối (D)</dt>
-              <dd className="max-w-[175px] truncate font-medium text-emerald-300">
-                {destCoord.name}
+              <dd className="flex max-w-[195px] items-center gap-1.5 font-medium text-emerald-300">
+                <span className="truncate">{destCoord.name}</span>
+                {!destPlace.in_corridor && (
+                  <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] text-amber-300">
+                    Ngoài vùng
+                  </span>
+                )}
               </dd>
             </div>
+            {snapInfo && (snapInfo.startM !== undefined || snapInfo.destM !== undefined) && (
+              <div className="flex justify-between gap-2">
+                <dt className="text-muted-foreground">Độ lệch snap đường</dt>
+                <dd className="font-mono tabular-nums text-secondary-foreground">
+                  S {snapInfo.startM ?? '—'}m · D {snapInfo.destM ?? '—'}m
+                </dd>
+              </div>
+            )}
           </dl>
 
           <div className="grid grid-cols-2 gap-2 pt-1 text-[13px]">
@@ -1388,9 +1584,12 @@ export function App() {
       hasBackendSession,
       backendTripState,
       startCoord.name,
+      startPlace.in_corridor,
       promptTriggeredAtSecond,
       selectedPoi,
       destCoord.name,
+      destPlace.in_corridor,
+      snapInfo,
       handleExportTestCase,
       logs,
       isSpeedLocked,
@@ -1406,12 +1605,12 @@ export function App() {
         backendTripState={backendTripState}
         terminalDestinationIntact={terminalDestinationIntact}
         wsStatus={wsStatus}
-        networkType={networkType}
+        totalEdges={totalNetworkEdges}
+        networkError={networkError}
         auditOpen={auditOpen}
         logCount={logs.length}
         onToggleAudit={() => setAuditOpen((v) => !v)}
         onOpenCommandPalette={() => setCommandOpen(true)}
-        onSwitchNetwork={handleSwitchNetwork}
       />
 
       <main id="cockpit-map" className="relative flex flex-1 overflow-hidden">
@@ -1420,6 +1619,8 @@ export function App() {
           pois={pois}
           startCoord={hasPlannedRoute || clickPickState === 'dest' ? startCoord : null}
           destCoord={hasPlannedRoute ? destCoord : null}
+          snappedStart={snappedStart}
+          snappedDest={snappedDest}
           initialRoute={initialRoute}
           leg1Route={leg1Route}
           leg2Route={leg2Route}
@@ -1738,24 +1939,6 @@ export function App() {
                     <ClipboardCheck className="h-4 w-4 text-emerald-400" />
                   </CommandItemIcon>
                   <span>Ẩn / hiện bảng Thẩm định bất biến</span>
-                </CommandItem>
-                <CommandItem
-                  value="net-sample"
-                  className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-3 text-[13px] text-foreground outline-none data-highlighted:bg-accent"
-                >
-                  <CommandItemIcon>
-                    <MapIcon className="h-4 w-4 text-primary" />
-                  </CommandItemIcon>
-                  <span>Chuyển sang mạng lưới Hà Nội Corridor</span>
-                </CommandItem>
-                <CommandItem
-                  value="net-osm"
-                  className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-3 text-[13px] text-foreground outline-none data-highlighted:bg-accent"
-                >
-                  <CommandItemIcon>
-                    <MapIcon className="h-4 w-4 text-sky-400" />
-                  </CommandItemIcon>
-                  <span>Chuyển sang mạng lưới OSM Quốc Gia</span>
                 </CommandItem>
                 <CommandItem
                   value="export-json"

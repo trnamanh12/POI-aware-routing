@@ -1,12 +1,9 @@
 import { Button } from '@ui-sdk/react/button';
 import {
-  SegmentedControl,
-  SegmentedControlIndicator,
-  SegmentedControlItem,
-} from '@ui-sdk/react/segmented-control';
-import {
+  AlertTriangle,
   ArrowRight,
   Command as CommandIcon,
+  Map as MapIcon,
   Navigation,
   PanelRight,
   ShieldAlert,
@@ -15,7 +12,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import type { WebSocketStatus } from '@/hooks/useTelemetryWebSocket';
-import type { NetworkType, SimulationStatusLabel, TripState } from '@/types/telemetry';
+import type { SimulationStatusLabel, TripState } from '@/types/telemetry';
 
 interface CockpitHeaderProps {
   startName: string;
@@ -24,12 +21,12 @@ interface CockpitHeaderProps {
   backendTripState: TripState;
   terminalDestinationIntact: boolean;
   wsStatus: WebSocketStatus;
-  networkType: NetworkType;
+  totalEdges: number;
+  networkError: string | null;
   auditOpen: boolean;
   logCount: number;
   onToggleAudit: () => void;
   onOpenCommandPalette: () => void;
-  onSwitchNetwork: (networkType: NetworkType) => void;
 }
 
 const SIM_STATUS_DOT: Record<SimulationStatusLabel, string> = {
@@ -47,12 +44,12 @@ export function CockpitHeader({
   backendTripState,
   terminalDestinationIntact,
   wsStatus,
-  networkType,
+  totalEdges,
+  networkError,
   auditOpen,
   logCount,
   onToggleAudit,
   onOpenCommandPalette,
-  onSwitchNetwork,
 }: CockpitHeaderProps) {
   return (
     <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-3 sm:px-4">
@@ -128,30 +125,27 @@ export function CockpitHeader({
           </kbd>
         </Button>
 
-        <SegmentedControl
-          aria-label="Chọn mạng lưới đường bộ"
-          value={networkType}
-          onValueChange={(next) => {
-            if (next === 'sample' || next === 'osm') onSwitchNetwork(next);
-          }}
-          className="shrink-0 items-center rounded-lg border border-input bg-background p-0.5"
+        <div
+          className={`hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[13px] font-medium sm:flex ${
+            networkError
+              ? 'border-rose-500/45 bg-rose-500/15 text-rose-200'
+              : 'border-sky-500/30 bg-sky-500/10 text-sky-300'
+          }`}
+          title={networkError ?? 'Mạng lưới đường bộ OpenStreetMap Hà Nội'}
         >
-          <SegmentedControlIndicator className="rounded-md bg-primary" />
-          <SegmentedControlItem
-            value="sample"
-            className="inline-flex min-h-9 cursor-pointer items-center whitespace-nowrap rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground data-checked:font-semibold data-checked:text-primary-foreground"
-          >
-            <span className="sm:hidden">Hà Nội</span>
-            <span className="hidden sm:inline">Hà Nội Corridor</span>
-          </SegmentedControlItem>
-          <SegmentedControlItem
-            value="osm"
-            className="inline-flex min-h-9 cursor-pointer items-center whitespace-nowrap rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground data-checked:font-semibold data-checked:text-primary-foreground"
-          >
-            <span className="sm:hidden">OSM</span>
-            <span className="hidden sm:inline">OSM Quốc Gia</span>
-          </SegmentedControlItem>
-        </SegmentedControl>
+          {networkError ? (
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-rose-400" aria-hidden="true" />
+          ) : (
+            <MapIcon className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+          )}
+          <span>
+            {networkError
+              ? 'Lỗi OSM'
+              : totalEdges > 0
+                ? `OSM Hà Nội · ${totalEdges.toLocaleString('vi-VN')}`
+                : 'OSM Hà Nội'}
+          </span>
+        </div>
 
         <Button
           onClick={onToggleAudit}

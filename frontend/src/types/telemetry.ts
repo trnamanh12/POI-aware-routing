@@ -205,29 +205,51 @@ export interface MapEdge {
   polyline: Coordinate[];
 }
 
-export type NetworkType = 'sample' | 'osm';
+export type RoutePlanStatus = 'SUCCESS' | 'OUT_OF_COVERAGE' | 'NO_PATH' | 'FALLBACK';
+
+export interface CoverageBBox {
+  lat_min: number;
+  lon_min: number;
+  lat_max: number;
+  lon_max: number;
+}
 
 export interface MapNetworkResponse {
-  network_type: NetworkType;
   edges: MapEdge[];
   pois: POI[];
-  destination: Destination;
-  default_telemetry: VehicleTelemetry;
+  default_origin?: {
+    place_id: string;
+    name: string;
+    coordinate: Coordinate;
+  };
+  destination?: Destination;
+  default_telemetry?: VehicleTelemetry;
+  coverage_bbox?: CoverageBBox | null;
+  max_snap_distance_m?: number;
+  total_edges?: number;
+  returned_edges?: number;
+  edges_truncated?: boolean;
 }
 
 export interface PlanInitialRoutePayload {
   start_coordinate: Coordinate;
   destination_coordinate: Coordinate;
   start_heading_deg?: number | null;
-  network_type: NetworkType;
 }
 
 export interface PlanInitialRouteResponse {
-  status: 'SUCCESS' | 'FALLBACK' | string;
+  status?: RoutePlanStatus | string;
+  error_code?: string;
+  detail?: string;
   edge_ids: string[];
   duration_sec: number;
   distance_meters: number;
   coordinates: Coordinate[];
+  start_snap_distance_m?: number;
+  dest_snap_distance_m?: number;
+  snapped_start?: Coordinate;
+  snapped_destination?: Coordinate;
+  max_snap_distance_m?: number;
 }
 
 export type ClickPickState = 'start' | 'dest' | null;
@@ -249,4 +271,14 @@ export interface PlaceCandidate {
   longitude: number;
   source: PlaceSource;
   in_corridor: boolean;
+}
+
+export type GeocoderStatus = 'ok' | 'local_only' | 'rate_limited' | 'unavailable';
+
+export interface PlaceSearchResponse {
+  query: string;
+  results: PlaceCandidate[];
+  geocoder_status?: GeocoderStatus;
+  geocoder_provider?: 'photon' | 'nominatim' | null;
+  error_detail?: string | null;
 }

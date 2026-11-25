@@ -1,3 +1,5 @@
+import type { CoverageBBox, MapEdge } from '@/types/telemetry';
+
 export type LatLngTuple = [number, number];
 
 export function computeBearing(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -22,6 +24,80 @@ export function getHaversineDist(lat1: number, lon1: number, lat2: number, lon2:
       Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
+}
+
+export function pointToSegmentDistanceM(
+  lat: number,
+  lon: number,
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
+  const avgLatRad = (((lat1 + lat2) / 2) * Math.PI) / 180;
+  const cosLat = Math.cos(avgLatRad);
+  const vx = (lon2 - lon1) * cosLat;
+  const vy = lat2 - lat1;
+  const segLenSq = vx * vx + vy * vy;
+
+  if (segLenSq === 0) {
+    return getHaversineDist(lat, lon, lat1, lon1);
+  }
+  const px = (lon - lon1) * cosLat;
+  const py = lat - lat1;
+  const t = Math.max(0, Math.min(1, (px * vx + py * vy) / segLenSq));
+  const projLat = lat1 + t * (lat2 - lat1);
+  const projLon = lon1 + t * (lon2 - lon1);
+  return getHaversineDist(lat, lon, projLat, projLon);
+}
+
+export function distanceToNetworkEdgesM(lat: number, lon: number, edges: MapEdge[]): number {
+  let minDist = Infinity;
+  for (const edge of edges) {
+    const pts = edge.polyline;
+    if (!pts || pts.length < 2) continue;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const d = pointToSegmentDistanceM(
+        lat,
+        lon,
+        pts[i].latitude,
+        pts[i].longitude,
+        pts[i + 1].latitude,
+        pts[i + 1].longitude
+      );
+      if (d < minDist) {
+        minDist = d;
+      }
+    }
+  }
+  return minDist;
+}
+
+export function isCoordinateInCoverage(
+  lat: number,
+  lon: number,
+  coverageBbox: CoverageBBox | null | undefined,
+  edges: MapEdge[],
+  edgesTruncated: boolean,
+  maxSnapM: number
+): boolean {
+  if (coverageBbox) {
+    const latMargin = maxSnapM / 111000;
+    const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+    const lonMargin = maxSnapM / (111000 * cosLat);
+    const inBBox =
+      lat >= coverageBbox.lat_min - latMargin &&
+      lat <= coverageBbox.lat_max + latMargin &&
+      lon >= coverageBbox.lon_min - lonMargin &&
+      lon <= coverageBbox.lon_max + lonMargin;
+    if (!inBBox) return false;
+  }
+
+  if (!edgesTruncated && edges.length > 0) {
+    return distanceToNetworkEdgesM(lat, lon, edges) <= maxSnapM;
+  }
+
+  return Boolean(coverageBbox);
 }
 
 export function computeKinematicDMin(speedMps: number): number {

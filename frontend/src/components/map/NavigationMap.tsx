@@ -9,9 +9,10 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Crosshair, Map as MapIcon, Maximize2 } from 'lucide-react';
-import { computeKinematicDMin, type LatLngTuple } from '@/lib/geo';
+import { computeKinematicDMin, getHaversineDist, type LatLngTuple } from '@/lib/geo';
 import type {
   ClickPickState,
+  Coordinate,
   MapEdge,
   NamedCoordinate,
   POI,
@@ -66,6 +67,8 @@ interface NavigationMapProps {
   pois: POI[];
   startCoord: NamedCoordinate | null;
   destCoord: NamedCoordinate | null;
+  snappedStart?: Coordinate | null;
+  snappedDest?: Coordinate | null;
   initialRoute: LatLngTuple[];
   leg1Route: LatLngTuple[];
   leg2Route: LatLngTuple[];
@@ -128,6 +131,8 @@ export function NavigationMap({
   pois,
   startCoord,
   destCoord,
+  snappedStart = null,
+  snappedDest = null,
   initialRoute,
   leg1Route,
   leg2Route,
@@ -151,9 +156,11 @@ export function NavigationMap({
 
   const tileLayerGroupRef = useRef<L.LayerGroup | null>(null);
   const networkLayerRef = useRef<L.LayerGroup | null>(null);
+  const networkRendererRef = useRef<L.Canvas | null>(null);
   const poiLayerRef = useRef<L.LayerGroup | null>(null);
   const startMarkerRef = useRef<L.Marker | null>(null);
   const destMarkerRef = useRef<L.Marker | null>(null);
+  const snapConnectorLayerRef = useRef<L.LayerGroup | null>(null);
   const initialRouteRef = useRef<L.Polyline | null>(null);
   const leg1RouteRef = useRef<L.Polyline | null>(null);
   const leg2RouteRef = useRef<L.Polyline | null>(null);
@@ -184,7 +191,9 @@ export function NavigationMap({
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
     tileLayerGroupRef.current = attachBaseTiles(map, mapStyle);
+    networkRendererRef.current = typeof L.canvas === 'function' ? L.canvas({ padding: 0.5 }) : null;
     networkLayerRef.current = L.layerGroup().addTo(map);
+    snapConnectorLayerRef.current = L.layerGroup().addTo(map);
     poiLayerRef.current = L.layerGroup().addTo(map);
 
     map.on('click', (e: L.LeafletMouseEvent) => {
@@ -226,6 +235,7 @@ export function NavigationMap({
     if (edges.length === 0) return;
 
     const edgeStyle = NETWORK_EDGE_STYLES[mapStyle];
+    const canvasRenderer = networkRendererRef.current;
     edges.forEach((edge) => {
       if (edge.polyline && edge.polyline.length >= 2) {
         const latlngs: LatLngTuple[] = edge.polyline.map((c) => [c.latitude, c.longitude]);
@@ -233,6 +243,8 @@ export function NavigationMap({
           color: edgeStyle.color,
           weight: 2,
           opacity: edgeStyle.opacity,
+          ...(canvasRenderer ? { renderer: canvasRenderer } : {}),
+          interactive: false,
         }).addTo(layer);
       }
     });
@@ -306,7 +318,47 @@ export function NavigationMap({
         icon: dIcon,
       }).addTo(map);
     }
-  }, [startCoord, destCoord]);
+
+    if (snapConnectorLayerRef.current) {
+      snapConnectorLayerRef.current.clearLayers();
+      if (
+        startCoord &&
+        snappedStart &&
+        getHaversineDist(
+          startCoord.latitude,
+          startCoord.longitude,
+          snappedStart.latitude,
+          snappedStart.longitude
+        ) > 80
+      ) {
+        L.polyline(
+          [
+            [startCoord.latitude, startCoord.longitude],
+            [snappedStart.latitude, snappedStart.longitude],
+          ],
+          { color: '#fbbf24', weight: 2, dashArray: '4, 6', opacity: 0.85 }
+        ).addTo(snapConnectorLayerRef.current);
+      }
+      if (
+        destCoord &&
+        snappedDest &&
+        getHaversineDist(
+          destCoord.latitude,
+          destCoord.longitude,
+          snappedDest.latitude,
+          snappedDest.longitude
+        ) > 80
+      ) {
+        L.polyline(
+          [
+            [destCoord.latitude, destCoord.longitude],
+            [snappedDest.latitude, snappedDest.longitude],
+          ],
+          { color: '#fbbf24', weight: 2, dashArray: '4, 6', opacity: 0.85 }
+        ).addTo(snapConnectorLayerRef.current);
+      }
+    }
+  }, [startCoord, destCoord, snappedStart, snappedDest]);
 
   useEffect(() => {
     const map = mapRef.current;
