@@ -1,11 +1,36 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createAgent } from '@ui-sdk/react/agent';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { App } from './App';
 
-vi.mock('@/components/map/NavigationMap', () => ({
-  NavigationMap: () => <div data-testid="mock-navigation-map" />,
+const mapMocks = vi.hoisted(() => ({
+  updateVehiclePose: vi.fn(),
 }));
+
+vi.mock('@/components/map/NavigationMap', async () => {
+  const React = await import('react');
+  return {
+    NavigationMap: ({
+      mapControllerRef,
+    }: {
+      mapControllerRef?: React.RefObject<{
+        updateVehiclePose: (pos: [number, number], heading: number, speedMps: number) => void;
+      } | null>;
+    }) => {
+      React.useEffect(() => {
+        if (mapControllerRef) {
+          mapControllerRef.current = {
+            updateVehiclePose: mapMocks.updateVehiclePose,
+          };
+          return () => {
+            mapControllerRef.current = null;
+          };
+        }
+      }, [mapControllerRef]);
+      return <div data-testid="mock-navigation-map" />;
+    },
+  };
+});
 
 class MockWebSocket {
   static CONNECTING = 0;
@@ -23,6 +48,7 @@ class MockWebSocket {
 
 describe('In-Route Cockpit UI & Agent Readiness', () => {
   beforeEach(() => {
+    mapMocks.updateVehiclePose.mockClear();
     vi.stubGlobal('WebSocket', MockWebSocket);
     vi.stubGlobal(
       'fetch',
@@ -250,5 +276,98 @@ describe('In-Route Cockpit UI & Agent Readiness', () => {
 
     const driveButton = screen.getByRole('button', { name: /Bắt đầu lái/i }) as HTMLButtonElement;
     expect(driveButton.disabled).toBe(true);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  test('supports Space/R shortcuts, drives continuous interpolated pose, and logs promptTriggeredAtSecond', async () => {
+    const agent = createAgent();
+    render(<App />);
+
+    await waitFor(() => {
+      expect(vi.mocked(fetch)).toHaveBeenCalledWith('/api/v1/map/network');
+    });
+
+    const planRes = await agent.act({
+      steps: [{ ref: 'Vẽ tuyến S → D', action: 'press' }],
+    });
+    expect(planRes.ok, planRes.error?.message).toBe(true);
+
+    await waitFor(() => {
+      const driveButton = screen.getByRole('button', { name: /Bắt đầu lái/i }) as HTMLButtonElement;
+      expect(driveButton.disabled).toBe(false);
+    });
+
+    const origRaf = window.requestAnimationFrame;
+    const origCancelRaf = window.cancelAnimationFrame;
+    const rafCallbacks = new Map<number, FrameRequestCallback>();
+    let nextRafId = 1;
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      const id = nextRafId++;
+      rafCallbacks.set(id, cb);
+      return id;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+      rafCallbacks.delete(id);
+    });
+    const stepRaf = (tsMs: number) => {
+      const batch = Array.from(rafCallbacks.entries());
+      rafCallbacks.clear();
+      for (const [, cb] of batch) cb(tsMs);
+    };
+
+    mapMocks.updateVehiclePose.mockClear();
+
+    // Press Space to start driving
+    fireEvent.keyDown(window, { code: 'Space', key: ' ' });
+    expect(screen.getByRole('button', { name: /Tạm dừng \[Space\]/i })).toBeTruthy();
+
+    // Advance 1.2s in 0.1s frames (12 frames): vehicle should interpolate strictly between S and D
+    act(() => {
+      for (let i = 0; i <= 12; i++) {
+        stepRaf(i * 100);
+      }
+    });
+
+    const lastCall = mapMocks.updateVehiclePose.mock.calls.at(-1) as
+      | [[number, number], number, number]
+      | undefined;
+    expect(lastCall).toBeDefined();
+    const [interpPos] = lastCall!;
+    // Interpolated position is strictly between origin (21.01234, 105.82115) and destination (20.9856, 105.945)
+    expect(interpPos[0]).toBeLessThan(21.01234);
+    expect(interpPos[0]).toBeGreaterThan(20.9856);
+    expect(interpPos[1]).toBeGreaterThan(105.82115);
+    expect(interpPos[1]).toBeLessThan(105.945);
+
+    // Pause via Space and restore native rAF for agent.act
+    fireEvent.keyDown(window, { code: 'Space', key: ' ' });
+    expect(screen.getByRole('button', { name: /Tiếp tục lái \[Space\]/i })).toBeTruthy();
+    vi.stubGlobal('requestAnimationFrame', origRaf);
+    vi.stubGlobal('cancelAnimationFrame', origCancelRaf);
+
+    // Trigger a POI query and open Audit panel to verify promptTriggeredAtSecond logs elapsed driving seconds (1s)
+    const queryRes = await agent.act({
+      steps: [
+        { ref: 'Nhu cầu chặng dừng', action: 'setValue', args: ['Tìm trạm xăng'] },
+        { ref: 'Tìm trạm', action: 'press' },
+      ],
+    });
+    expect(queryRes.ok, queryRes.error?.message).toBe(true);
+
+    const auditButton = screen.getByRole('button', { name: /Thẩm định/i });
+    fireEvent.click(auditButton);
+
+    await waitFor(() => {
+      expect(screen.getByText('1s')).toBeTruthy();
+    });
+
+    // Press R to reset trip back to origin and clear promptTriggeredAtSecond
+    fireEvent.keyDown(window, { key: 'r', code: 'KeyR' });
+    expect(screen.getByRole('button', { name: /Bắt đầu lái \[Space\]/i })).toBeTruthy();
+    expect(screen.getByText('Chưa phát')).toBeTruthy();
   });
 });

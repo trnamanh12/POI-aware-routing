@@ -71,16 +71,20 @@ import { CockpitHUDCluster } from '@/components/cockpit/CockpitHUDCluster';
 import { PlaceSearchCombobox } from '@/components/cockpit/PlaceSearchCombobox';
 import { QueryInputBar } from '@/components/cockpit/QueryInputBar';
 import { RecommendationCard } from '@/components/cockpit/RecommendationCard';
-import { NavigationMap } from '@/components/map/NavigationMap';
+import { NavigationMap, type NavigationMapHandle } from '@/components/map/NavigationMap';
+import { useRouteSimulation } from '@/hooks/useRouteSimulation';
 import { useTelemetryWebSocket } from '@/hooks/useTelemetryWebSocket';
 import {
-  computeBearing,
   computeKinematicDMin,
-  getHaversineDist,
   isCoordinateInCoverage,
   parseGeometryPolyline,
   type LatLngTuple,
 } from '@/lib/geo';
+import {
+  DEFAULT_HUD_SYNC_HZ,
+  DEFAULT_MAX_FRAME_DT_SEC,
+  DEFAULT_TELEMETRY_EMIT_HZ,
+} from '@/lib/routeSimulation';
 import type {
   ClickPickState,
   Coordinate,
@@ -190,14 +194,10 @@ export function App() {
   const [initialRoute, setInitialRoute] = useState<LatLngTuple[]>([]);
   const [leg1Route, setLeg1Route] = useState<LatLngTuple[]>([]);
   const [leg2Route, setLeg2Route] = useState<LatLngTuple[]>([]);
-  const [activePath, setActivePath] = useState<LatLngTuple[]>([]);
-  const [pathIndex, setPathIndex] = useState<number>(0);
 
   const [isDriving, setIsDriving] = useState<boolean>(false);
   const [speedKmh, setSpeedKmh] = useState<number>(60);
   const [simRate, setSimRate] = useState<SimRate>(2);
-  const [carPosition, setCarPosition] = useState<LatLngTuple | null>(null);
-  const [carHeading, setCarHeading] = useState<number>(80.0);
   const [simStatusLabel, setSimStatusLabel] =
     useState<SimulationStatusLabel>('CHỜ XUẤT PHÁT');
   const [hasPlannedRoute, setHasPlannedRoute] = useState<boolean>(false);
@@ -243,9 +243,7 @@ export function App() {
   ]);
 
   const logBoxRef = useRef<HTMLDivElement | null>(null);
-  const activePathRef = useRef<LatLngTuple[]>(activePath);
-  const pathIndexRef = useRef<number>(pathIndex);
-  const carHeadingRef = useRef<number>(carHeading);
+  const mapControllerRef = useRef<NavigationMapHandle | null>(null);
   const speedMpsRef = useRef<number>(speedKmh / 3.6);
   const selectedPoiRef = useRef<SelectedPOI | null>(selectedPoi);
   const hasBackendSessionRef = useRef<boolean>(hasBackendSession);
@@ -258,18 +256,6 @@ export function App() {
       toaster.dismiss();
     };
   }, [toaster]);
-
-  useEffect(() => {
-    activePathRef.current = activePath;
-  }, [activePath]);
-
-  useEffect(() => {
-    pathIndexRef.current = pathIndex;
-  }, [pathIndex]);
-
-  useEffect(() => {
-    carHeadingRef.current = carHeading;
-  }, [carHeading]);
 
   useEffect(() => {
     speedMpsRef.current = speedKmh / 3.6;
@@ -298,6 +284,77 @@ export function App() {
       },
     ]);
   }, []);
+
+  const waypointGeofence = useMemo(
+    () =>
+      selectedPoi && !selectedPoi.arrived
+        ? {
+            latitude: selectedPoi.access_entry.latitude,
+            longitude: selectedPoi.access_entry.longitude,
+            radiusM: 40.0,
+          }
+        : null,
+    [selectedPoi]
+  );
+
+  const handleSimulationFramePose = useCallback(
+    (pose: { position: LatLngTuple; headingDeg: number; speedMps: number }) => {
+      mapControllerRef.current?.updateVehiclePose(pose.position, pose.headingDeg, pose.speedMps);
+    },
+    []
+  );
+
+  const handleSimulationWaypointReached = useCallback(() => {
+    const poi = selectedPoiRef.current;
+    if (!poi || poi.arrived) return;
+
+    setSelectedPoi((prev) => (prev ? { ...prev, arrived: true } : prev));
+    setIsDriving(false);
+    setSimStatusLabel('ĐANG Ở TRẠM DỪNG');
+    logEvent(`Đã tới trạm dừng: ${poi.name}. Dừng 3 giây trước khi đi tiếp...`);
+    setTtsMessage(`Bạn đã tới ${poi.name}. Tạm dừng hành trình.`);
+    toaster.info('Đã tới trạm dừng', { description: poi.name });
+
+    if (waypointPauseTimerRef.current !== null) {
+      window.clearTimeout(waypointPauseTimerRef.current);
+    }
+    waypointPauseTimerRef.current = window.setTimeout(() => {
+      logEvent('Hoàn tất tại trạm dừng. Tiếp tục chặng 2 về đích.');
+      setTtsMessage(`Tiếp tục hành trình về đích cuối: ${destCoordRef.current.name}.`);
+      setSimStatusLabel('ĐANG LÁI XE');
+      setIsDriving(true);
+    }, 3000);
+  }, [logEvent, toaster]);
+
+  const handleSimulationDestinationReached = useCallback(() => {
+    setIsDriving(false);
+    setSimStatusLabel('ĐÃ TỚI ĐÍCH (D)');
+    logEvent('Xe đã đến đích an toàn.');
+    setTtsMessage(`Bạn đã đến đích ${destCoordRef.current.name}. Chuyến đi hoàn tất.`);
+    toaster.success('Đã đến đích (D)', { description: destCoordRef.current.name });
+  }, [logEvent, toaster]);
+
+  const {
+    activePath,
+    carPosition,
+    carHeading,
+    progressPct,
+    hasMoved,
+    livePoseRef,
+    loadPath,
+    restartCurrentPath,
+    flushPoseToState,
+  } = useRouteSimulation({
+    isDriving,
+    speedMps: speedKmh / 3.6,
+    simRate,
+    waypointTarget: waypointGeofence,
+    maxFrameDtSec: DEFAULT_MAX_FRAME_DT_SEC,
+    hudSyncHz: DEFAULT_HUD_SYNC_HZ,
+    onFramePose: handleSimulationFramePose,
+    onWaypointReached: handleSimulationWaypointReached,
+    onDestinationReached: handleSimulationDestinationReached,
+  });
 
   useEffect(() => {
     if (logBoxRef.current) {
@@ -331,8 +388,7 @@ export function App() {
         if (meta.activePlan?.legs?.[0]?.geometry_polyline) {
           const directCoords = parseGeometryPolyline(meta.activePlan.legs[0].geometry_polyline);
           if (directCoords.length > 0) {
-            setActivePath(directCoords);
-            setPathIndex(0);
+            loadPath(directCoords, { resetElapsed: false, preserveHeading: true });
           }
         }
         if (stopSkippedTimerRef.current !== null) {
@@ -368,14 +424,16 @@ export function App() {
 
   useEffect(() => {
     if (!isDriving) return;
+    const intervalMs = 1000 / DEFAULT_TELEMETRY_EMIT_HZ;
     const intervalId = window.setInterval(() => {
-      const pos = activePathRef.current[pathIndexRef.current];
+      const livePose = livePoseRef.current;
+      const pos = livePose.position;
       if (!pos) return;
       const telemetryPayload = {
         latitude: pos[0],
         longitude: pos[1],
         speed_mps: speedMpsRef.current,
-        heading_deg: carHeadingRef.current,
+        heading_deg: livePose.headingDeg,
         vehicle_profile: 'car' as const,
       };
       if (hasBackendSessionRef.current) {
@@ -383,10 +441,10 @@ export function App() {
       } else {
         updateLocalTelemetry(telemetryPayload);
       }
-    }, 1000);
+    }, intervalMs);
 
     return () => window.clearInterval(intervalId);
-  }, [isDriving, sendTelemetry, updateLocalTelemetry]);
+  }, [isDriving, livePoseRef, sendTelemetry, updateLocalTelemetry]);
 
   const computeAndDrawInitialRoute = useCallback(
     async (start: NamedCoordinate = startCoord, dest: NamedCoordinate = destCoord) => {
@@ -407,9 +465,7 @@ export function App() {
           setInitialRoute([]);
           setLeg1Route([]);
           setLeg2Route([]);
-          setActivePath([]);
-          setPathIndex(0);
-          setCarPosition(null);
+          loadPath([], { resetElapsed: true });
           setHasPlannedRoute(false);
           setSnappedStart(null);
           setSnappedDest(null);
@@ -433,9 +489,7 @@ export function App() {
           setInitialRoute([]);
           setLeg1Route([]);
           setLeg2Route([]);
-          setActivePath([]);
-          setPathIndex(0);
-          setCarPosition(null);
+          loadPath([], { resetElapsed: true });
           setSelectedPoi(null);
           setNavigationPlan(null);
           setShowFloatingCard(false);
@@ -467,8 +521,7 @@ export function App() {
         setInitialRoute(coords);
         setLeg1Route([]);
         setLeg2Route([]);
-        setActivePath(coords);
-        setPathIndex(0);
+        loadPath(coords, { resetElapsed: true });
         setSelectedPoi(null);
         setNavigationPlan(null);
         setShowFloatingCard(false);
@@ -482,13 +535,6 @@ export function App() {
         });
         setStartPlace((prev) => ({ ...prev, in_corridor: true }));
         setDestPlace((prev) => ({ ...prev, in_corridor: true }));
-
-        const initialHeading =
-          coords.length >= 2
-            ? computeBearing(coords[0][0], coords[0][1], coords[1][0], coords[1][1])
-            : 80.0;
-        setCarPosition(coords[0]);
-        setCarHeading(initialHeading);
         setSimStatusLabel('CHỜ XUẤT PHÁT');
 
         const distKm = (data.distance_meters / 1000).toFixed(2);
@@ -502,14 +548,14 @@ export function App() {
         const errMsg = 'Không thể kết nối API /api/v1/route/plan.';
         setIsDriving(false);
         setHasPlannedRoute(false);
-        setActivePath([]);
+        loadPath([], { resetElapsed: true });
         setRouteAlert({ status: 'NETWORK_ERROR', message: errMsg });
         logEvent(errMsg);
         setTtsMessage(errMsg);
         toaster.error('Lỗi kết nối tuyến đường', { description: errMsg });
       }
     },
-    [startCoord, destCoord, logEvent, toaster]
+    [startCoord, destCoord, loadPath, logEvent, toaster]
   );
 
   const loadNetwork = useCallback(async () => {
@@ -585,66 +631,6 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!isDriving) return;
-
-    const timer = window.setInterval(() => {
-      const path = activePathRef.current;
-      const curIdx = pathIndexRef.current;
-
-      if (curIdx >= path.length - 1) {
-        setIsDriving(false);
-        setSimStatusLabel('ĐÃ TỚI ĐÍCH (D)');
-        logEvent('Xe đã đến đích an toàn.');
-        setTtsMessage(`Bạn đã đến đích ${destCoordRef.current.name}. Chuyến đi hoàn tất.`);
-        toaster.success('Đã đến đích (D)', { description: destCoordRef.current.name });
-        return;
-      }
-
-      const nextIdx = curIdx + 1;
-      const cur = path[nextIdx];
-      let nextHeading = carHeadingRef.current;
-      if (nextIdx < path.length - 1) {
-        const nxt = path[nextIdx + 1];
-        nextHeading = computeBearing(cur[0], cur[1], nxt[0], nxt[1]);
-      }
-
-      setPathIndex(nextIdx);
-      setCarPosition(cur);
-      setCarHeading(nextHeading);
-
-      const poi = selectedPoiRef.current;
-      if (poi && !poi.arrived) {
-        const distToPoi = getHaversineDist(
-          cur[0],
-          cur[1],
-          poi.access_entry.latitude,
-          poi.access_entry.longitude
-        );
-        if (distToPoi <= 40.0) {
-          setSelectedPoi((prev) => (prev ? { ...prev, arrived: true } : prev));
-          setIsDriving(false);
-          setSimStatusLabel('ĐANG Ở TRẠM DỪNG');
-          logEvent(`Đã tới trạm dừng: ${poi.name}. Dừng 3 giây trước khi đi tiếp...`);
-          setTtsMessage(`Bạn đã tới ${poi.name}. Tạm dừng hành trình.`);
-          toaster.info('Đã tới trạm dừng', { description: poi.name });
-
-          if (waypointPauseTimerRef.current !== null) {
-            window.clearTimeout(waypointPauseTimerRef.current);
-          }
-          waypointPauseTimerRef.current = window.setTimeout(() => {
-            logEvent('Hoàn tất tại trạm dừng. Tiếp tục chặng 2 về đích.');
-            setTtsMessage(`Tiếp tục hành trình về đích cuối: ${destCoordRef.current.name}.`);
-            setSimStatusLabel('ĐANG LÁI XE');
-            setIsDriving(true);
-          }, 3000);
-        }
-      }
-    }, 1000 / simRate);
-
-    return () => window.clearInterval(timer);
-  }, [isDriving, simRate, logEvent, toaster]);
-
-  useEffect(() => {
     return () => {
       if (waypointPauseTimerRef.current !== null) {
         window.clearTimeout(waypointPauseTimerRef.current);
@@ -655,14 +641,18 @@ export function App() {
   const handleToggleDrive = useCallback(() => {
     if (activePath.length < 2) return;
     if (isDriving) {
+      flushPoseToState();
       setIsDriving(false);
       setSimStatusLabel('TẠM DỪNG');
     } else {
+      if (livePoseRef.current.reachedEnd) {
+        restartCurrentPath();
+      }
       setIsDriving(true);
       setSimStatusLabel('ĐANG LÁI XE');
       logEvent('Xe bắt đầu di chuyển từ vị trí hiện tại.');
     }
-  }, [activePath.length, isDriving, logEvent]);
+  }, [activePath.length, isDriving, flushPoseToState, livePoseRef, restartCurrentPath, logEvent]);
 
   const handleResetTrip = useCallback(() => {
     if (waypointPauseTimerRef.current !== null) {
@@ -674,7 +664,6 @@ export function App() {
       stopSkippedTimerRef.current = null;
     }
     setIsDriving(false);
-    setPathIndex(0);
     setSelectedPoi(null);
     setNavigationPlan(null);
     setShowFloatingCard(false);
@@ -685,17 +674,12 @@ export function App() {
     setHasBackendSession(false);
     setLeg1Route([]);
     setLeg2Route([]);
-    setActivePath(initialRoute);
+    loadPath(initialRoute, { resetElapsed: true });
     setPromptTriggeredAtSecond(null);
     setPromptTriggeredCoord(null);
-
-    if (initialRoute.length > 0) {
-      setCarPosition(initialRoute[0]);
-      setCarHeading(80.0);
-    }
     setSimStatusLabel('CHỜ XUẤT PHÁT');
     logEvent('Đã đặt lại xe về vị trí xuất phát (S).');
-  }, [initialRoute, logEvent]);
+  }, [initialRoute, loadPath, logEvent]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -874,8 +858,9 @@ export function App() {
 
   const handleExecuteQuery = useCallback(
     async (queryText: string) => {
-      const currentPos = activePath[pathIndex] ?? [startCoord.latitude, startCoord.longitude];
-      const triggeredSec = Math.round(pathIndex / simRate);
+      const livePose = livePoseRef.current;
+      const currentPos = livePose.position ?? [startCoord.latitude, startCoord.longitude];
+      const triggeredSec = Math.round(livePose.elapsedDriveSec);
 
       setPromptTriggeredAtSecond(triggeredSec);
       setPromptTriggeredCoord({ latitude: currentPos[0], longitude: currentPos[1] });
@@ -891,8 +876,8 @@ export function App() {
         vehicle_telemetry: {
           latitude: currentPos[0],
           longitude: currentPos[1],
-          speed_mps: speedKmh / 3.6,
-          heading_deg: carHeading,
+          speed_mps: speedMpsRef.current,
+          heading_deg: livePose.headingDeg,
           vehicle_profile: 'car',
         },
         destination: {
@@ -963,18 +948,7 @@ export function App() {
         setIsQuerying(false);
       }
     },
-    [
-      activePath,
-      pathIndex,
-      startCoord,
-      simRate,
-      logEvent,
-      tripId,
-      speedKmh,
-      carHeading,
-      destCoord,
-      toaster,
-    ]
+    [livePoseRef, startCoord, logEvent, tripId, destCoord, toaster]
   );
 
   const effectiveTripId = tripId;
@@ -982,7 +956,7 @@ export function App() {
   const handleAcceptStop = async () => {
     if (!pendingRecommendation) return;
     const { selectedPoi: candidate, navigationPlan: plan, textNotification } = pendingRecommendation;
-    const currentPos = activePath[pathIndex] ?? [startCoord.latitude, startCoord.longitude];
+    const currentPos = livePoseRef.current.position ?? [startCoord.latitude, startCoord.longitude];
 
     try {
       const res = await fetch(
@@ -1019,8 +993,7 @@ export function App() {
       const leg2Coords = parseGeometryPolyline(active.legs[1]?.geometry_polyline ?? '');
       setLeg1Route(leg1Coords);
       setLeg2Route(leg2Coords);
-      setActivePath([...leg1Coords, ...leg2Coords]);
-      setPathIndex(0);
+      loadPath([...leg1Coords, ...leg2Coords], { resetElapsed: false, preserveHeading: true });
 
       logEvent(`Đã chèn ${candidate.name} vào lộ trình (Chặng 1).`);
       toaster.success('Đã chèn điểm dừng', { description: candidate.name });
@@ -1053,8 +1026,7 @@ export function App() {
           stateUpdate.active_plan.legs[0]?.geometry_polyline ?? ''
         );
         if (directCoords.length > 0) {
-          setActivePath(directCoords);
-          setPathIndex(0);
+          loadPath(directCoords, { resetElapsed: false, preserveHeading: true });
         }
       }
       if (stateUpdate.notification) {
@@ -1159,8 +1131,6 @@ export function App() {
   const effectiveSpeedMps = isDriving ? speedMps : 0;
   const isSpeedLocked = effectiveSpeedMps > 2.222;
   const dMinM = computeKinematicDMin(speedMps);
-  const progressPct =
-    activePath.length > 1 ? Math.round((pathIndex / (activePath.length - 1)) * 100) : 0;
 
   const handleMobilePaneChange = (next: MobilePane) => {
     setMobilePane(next);
@@ -1271,9 +1241,7 @@ export function App() {
                     setInitialRoute([]);
                     setLeg1Route([]);
                     setLeg2Route([]);
-                    setActivePath([]);
-                    setPathIndex(0);
-                    setCarPosition(null);
+                    loadPath([], { resetElapsed: true });
                     setSnappedStart(null);
                     setSnappedDest(null);
                     setSnapInfo(null);
@@ -1321,7 +1289,7 @@ export function App() {
               ) : (
                 <>
                   <Play className="mr-1.5 h-4 w-4 fill-current" aria-hidden="true" />
-                  <span>{pathIndex > 0 ? 'Tiếp tục lái [Space]' : 'Bắt đầu lái [Space]'}</span>
+                  <span>{hasMoved ? 'Tiếp tục lái [Space]' : 'Bắt đầu lái [Space]'}</span>
                 </>
               )}
             </Button>
@@ -1418,7 +1386,7 @@ export function App() {
       speedKmh,
       handleToggleDrive,
       isDriving,
-      pathIndex,
+      hasMoved,
       handleResetTrip,
       dMinM,
       simRate,
@@ -1426,6 +1394,7 @@ export function App() {
       isSpeedLocked,
       handleExecuteQuery,
       ttsMessage,
+      loadPath,
       logEvent,
     ]
   );
@@ -1632,6 +1601,7 @@ export function App() {
           clickPickState={clickPickState}
           leftPanelOpen={isDesktop && leftPanelOpen}
           rightPanelOpen={isDesktop && auditOpen}
+          mapControllerRef={mapControllerRef}
           onMapClickPick={handleMapClickPick}
         />
 
