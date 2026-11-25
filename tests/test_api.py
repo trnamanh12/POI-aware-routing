@@ -1,11 +1,21 @@
 import pytest
 from fastapi.testclient import TestClient
-from main import app
+
+from data.sample_hanoi_network import create_hanoi_network
+from main import app, create_app
+from services.osm_pbf_loader import OSMPBFLoader
 
 
 @pytest.fixture
 def client():
-    return TestClient(app)
+    router, pois, dest = create_hanoi_network()
+    test_app = create_app(
+        router=router,
+        poi_database=pois,
+        default_destination=dest,
+        max_snap_distance_m=1500.0,
+    )
+    return TestClient(test_app)
 
 
 def test_api_root(client):
@@ -13,6 +23,7 @@ def test_api_root(client):
     assert res.status_code == 200
     data = res.json()
     assert data["destination_integrity_enforced"] is True
+    assert data["network_mode"] == "osm"
 
 
 def test_api_recommend_endpoint(client):
@@ -146,13 +157,87 @@ def test_map_visualizer_endpoint(client):
 
 
 def test_map_network_endpoint(client):
-    res = client.get("/api/v1/map/network?network_type=sample")
+    res = client.get("/api/v1/map/network")
     assert res.status_code == 200
     data = res.json()
-    assert data["network_type"] == "sample"
     assert len(data["edges"]) > 0
     assert len(data["pois"]) > 0
     assert data["destination"]["name"] == "VinUniversity"
+    assert data["default_origin"]["coordinate"] is not None
+    assert data["coverage_bbox"] is not None
+    assert data["max_snap_distance_m"] == 1500.0
+
+    bad_bbox = client.get("/api/v1/map/network?bbox=bad")
+    assert bad_bbox.status_code == 422
+
+
+def test_route_plan_fail_loud_out_of_coverage(client):
+    res = client.post(
+        "/api/v1/route/plan",
+        json={
+            "start_coordinate": {"latitude": 16.0544, "longitude": 108.2022},  # Da Nang
+            "destination_coordinate": {"latitude": 20.98560, "longitude": 105.94500},
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["status"] == "OUT_OF_COVERAGE"
+    assert data["error_code"] == "ORIGIN_OUT_OF_COVERAGE"
+    assert data["coordinates"] == []
+    assert data["edge_ids"] == []
+
+
+def test_real_osm_app_endpoints_and_fail_loud_503(monkeypatch):
+    osm_client = TestClient(app)
+
+    net_res = osm_client.get("/api/v1/map/network")
+    assert net_res.status_code == 200
+    net_data = net_res.json()
+    assert net_data["total_edges"] > 600
+    assert net_data["returned_edges"] > 600
+
+    # In-coverage route across Greater Hanoi (Hoan Kiem -> VinUni)
+    ok_route = osm_client.post(
+        "/api/v1/route/plan",
+        json={
+            "start_coordinate": {"latitude": 21.0307, "longitude": 105.8540},
+            "destination_coordinate": {"latitude": 20.9856, "longitude": 105.9450},
+        },
+    )
+    assert ok_route.status_code == 200
+    ok_data = ok_route.json()
+    assert ok_data["status"] == "SUCCESS"
+    assert len(ok_data["coordinates"]) > 2
+
+    # Out-of-coverage Da Nang fails loudly without straight-line fallback
+    bad_route = osm_client.post(
+        "/api/v1/route/plan",
+        json={
+            "start_coordinate": {"latitude": 16.0544, "longitude": 108.2022},
+            "destination_coordinate": {"latitude": 20.9856, "longitude": 105.9450},
+        },
+    )
+    assert bad_route.status_code == 200
+    assert bad_route.json()["status"] == "OUT_OF_COVERAGE"
+    assert bad_route.json()["coordinates"] == []
+
+    # Startup OSM load failure exposes HTTP 503 instead of falling back to sample
+    def fail_load(*args, **kwargs):
+        raise FileNotFoundError("Missing test OSM PBF")
+
+    monkeypatch.setattr(OSMPBFLoader, "load_corridor", classmethod(fail_load))
+    degraded_app = create_app()
+    degraded_client = TestClient(degraded_app)
+    assert degraded_client.get("/").json()["status"] == "DEGRADED"
+    assert degraded_client.get("/api/v1/map/network").status_code == 503
+    assert degraded_client.get("/api/v1/places/search?q=hanoi").status_code == 503
+    assert degraded_client.post(
+        "/api/v1/route/plan",
+        json={
+            "start_coordinate": {"latitude": 21.0307, "longitude": 105.8540},
+            "destination_coordinate": {"latitude": 20.9856, "longitude": 105.9450},
+        },
+    ).status_code == 503
 
 
 def test_api_canonical_ws_missed_waypoint_wire_contract(client):
@@ -261,4 +346,3 @@ def test_api_waypoint_accept_and_cancel(client):
     assert accept_data["state"] == "NAVIGATING_LEG_1"
     assert accept_data["transition_event"] == "WAYPOINT_ACCEPTED"
     assert accept_data["terminal_destination_intact"] is True
-
