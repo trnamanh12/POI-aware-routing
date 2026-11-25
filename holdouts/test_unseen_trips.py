@@ -223,3 +223,60 @@ def test_holdout_gemini_parser_exception_falls_back_cleanly(monkeypatch):
     assert res.category == POICategory.RESTAURANT
     assert res.trip_context == TripContext.LEISURE_TRIP
     assert res.max_acceptable_detour_sec == 720.0
+
+
+def test_holdout_end_to_end_benchmark_evaluator_passes_on_clean_service():
+    """
+    Holdout Scenario H-06: End-to-end verification running InProcessRecommendationAdapter
+    against ExhaustiveGroundTruthOracle on an unseen multi-candidate corridor.
+    Asserts 0% LVR, 100% DRR, and passing quality gates.
+    """
+    import datetime
+    from models.graph import GraphNode, DirectedEdge
+    from models.destination import Destination
+    from models.poi import POI, POICategory, OpeningHours
+    from models.query import TextQuery, RecommendPOIRequest
+    from services.routing_engine import EdgeExpandedRouter
+    from services.query_parser import TextQueryParser
+    from services.recommendation_service import RecommendationService
+    from benchmark.ground_truth_oracle import ExhaustiveGroundTruthOracle
+    from benchmark.evaluator import InProcessRecommendationAdapter, BatchEvaluator
+    from benchmark.schemas import ScenarioArchetype, ScenarioTestCase, ScenarioTestSuite, SuiteMetadata
+
+    router = EdgeExpandedRouter()
+    c_s = Coordinate(latitude=21.000, longitude=105.800)
+    c_m = Coordinate(latitude=21.000, longitude=105.815)
+    c_d = Coordinate(latitude=21.000, longitude=105.830)
+    router.add_node(GraphNode(node_id="S", coordinate=c_s))
+    router.add_node(GraphNode(node_id="M", coordinate=c_m))
+    router.add_node(GraphNode(node_id="D", coordinate=c_d))
+    router.add_edge(DirectedEdge(edge_id="SM", from_node="S", to_node="M", distance_m=1500.0, travel_time_sec=90.0, bearing_deg=90.0))
+    router.add_edge(DirectedEdge(edge_id="MD", from_node="M", to_node="D", distance_m=1500.0, travel_time_sec=90.0, bearing_deg=90.0))
+    router.build_expanded_graph()
+
+    poi = POI(
+        place_id="H06_CAFE", name="Holdout Cafe", category=POICategory.CAFE, rating=4.8,
+        polygon_centroid=c_m, access_entry=c_m, access_exit=c_m, opening_hours=OpeningHours(is_24_7=True),
+    )
+    req = RecommendPOIRequest(
+        trip_id="H06_TRIP",
+        vehicle_telemetry=VehicleTelemetry(latitude=c_s.latitude, longitude=c_s.longitude, speed_mps=15.0, heading_deg=90.0, vehicle_profile=VehicleProfile.CAR),
+        destination=Destination(place_id="D", name="Holdout Terminal", access_coordinate=c_d, access_node_id="D"),
+        query=TextQuery(text="find coffee", category=POICategory.CAFE),
+    )
+
+    now = datetime.datetime(2026, 11, 25, 10, 0).timestamp()
+    gt = ExhaustiveGroundTruthOracle(router, [poi]).evaluate_ground_truth(req, current_time_epoch=now)
+    suite = ScenarioTestSuite(
+        metadata=SuiteMetadata(suite_id="HOLDOUT_S6", created_at="2026-11-25", seed=1, scenario_count=1),
+        scenarios=[ScenarioTestCase(
+            scenario_id="H06", archetype=ScenarioArchetype.MULTI_CRITERIA_TRADEOFF,
+            description="Unseen clean integration scenario", input_payload=req, ground_truth=gt,
+        )],
+    )
+    service = RecommendationService(router=router, poi_database=[poi], query_parser=TextQueryParser)
+    summary, _ = BatchEvaluator(adapter=InProcessRecommendationAdapter(service)).evaluate_suite(suite)
+
+    assert summary.lvr_pct == 0.0
+    assert summary.drr_pct == 100.0
+    assert summary.passed_quality_gates is True

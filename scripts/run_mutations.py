@@ -232,6 +232,48 @@ SLICE_MUTANTS: Dict[str, List[Dict[str, str]]] = {
             "replace": '                except KeyError:\n                    pass\n                    if False: await websocket.send_json({\n                        "type": "ERROR",'
         }
     ],
+    "slice6_benchmark_oracle": [
+        {
+            "id": "MUT-S6-01-ORACLE-ALLOW-LVR",
+            "name": "Allow POIs inside d_min in GroundTruthOracle",
+            "description": "Disables dist_to_entry < d_min forbidden check in ground_truth_oracle.py",
+            "target_file": "benchmark/ground_truth_oracle.py",
+            "find": "if dist_to_entry < d_min:\n                forbidden_ids.append(poi.place_id)",
+            "replace": "if False and dist_to_entry < d_min:\n                forbidden_ids.append(poi.place_id)"
+        },
+        {
+            "id": "MUT-S6-02-EVAL-IGNORE-LVR",
+            "name": "Never flag LVR violation in BatchEvaluator",
+            "description": "Sets lvr_violated = False unconditionally in benchmark/evaluator.py",
+            "target_file": "benchmark/evaluator.py",
+            "find": "lvr_violated = dist_to_entry < d_min",
+            "replace": "lvr_violated = False"
+        },
+        {
+            "id": "MUT-S6-03-EVAL-IGNORE-DRR",
+            "name": "Report DRR retained even when destination name mismatches",
+            "description": "Removes final leg destination name check in benchmark/evaluator.py",
+            "target_file": "benchmark/evaluator.py",
+            "find": "and plan.legs[-1].target.name == req.destination.name",
+            "replace": "and True"
+        },
+        {
+            "id": "MUT-S6-04-BYPASS-QUALITY-GATE",
+            "name": "Ignore LVR quality gate threshold failure",
+            "description": "Disables LVR gate failure append in evaluate_suite",
+            "target_file": "benchmark/evaluator.py",
+            "find": "if lvr_pct > self.quality_gates[\"max_lvr_pct\"]:",
+            "replace": "if False and lvr_pct > self.quality_gates[\"max_lvr_pct\"]:"
+        },
+        {
+            "id": "MUT-S6-05-IGNORE-BASELINE-REGRESSION",
+            "name": "Ignore Hit@1 baseline regression in compare_with_baseline",
+            "description": "Disables Hit@1 drop check in compare_with_baseline",
+            "target_file": "benchmark/evaluator.py",
+            "find": "if current.hit1_rate_pct < baseline.hit1_rate_pct - 3.0:",
+            "replace": "if False and current.hit1_rate_pct < baseline.hit1_rate_pct - 3.0:"
+        }
+    ],
 }
 
 
