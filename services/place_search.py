@@ -1,26 +1,22 @@
 from __future__ import annotations
 
+import asyncio
+from collections import OrderedDict
+from dataclasses import dataclass, asdict, replace
 import logging
 import time
 import unicodedata
-from dataclasses import dataclass, asdict
-from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Literal, Optional, Sequence, Tuple
 
 import httpx
 
 from models.poi import POI
+from services.osm_pbf_loader import DEFAULT_HANOI_BBOX
 
 logger = logging.getLogger(__name__)
 
 PHOTON_URL = "https://photon.komoot.io/api/"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
-
-CORRIDOR_BBOX = {
-    "lat_min": 20.95,
-    "lon_min": 105.80,
-    "lat_max": 21.08,
-    "lon_max": 105.98,
-}
 
 VIETNAM_BBOX = {
     "lat_min": 8.1,
@@ -30,9 +26,12 @@ VIETNAM_BBOX = {
 }
 
 CACHE_TTL_SEC = 60.0
+EMPTY_RESULT_TTL_SEC = 10.0
 CACHE_MAX_ENTRIES = 128
 
-PlaceSource = Literal["preset", "corridor_poi", "photon", "nominatim"]
+PlaceSource = Literal["corridor_poi", "photon", "nominatim"]
+GeocoderStatus = Literal["ok", "local_only", "rate_limited", "unavailable"]
+GeocoderProvider = Literal["photon", "nominatim"]
 
 
 @dataclass(frozen=True)
@@ -49,53 +48,13 @@ class PlaceCandidate:
         return asdict(self)
 
 
-PRESET_PLACES: Tuple[PlaceCandidate, ...] = (
-    PlaceCandidate(
-        place_id="S_VINHTUY",
-        label="Nút giao Vĩnh Tuy / Cổ Linh",
-        subtitle="Điểm mẫu · Quận Long Biên, Hà Nội",
-        latitude=21.01234,
-        longitude=105.82115,
-        source="preset",
-        in_corridor=True,
-    ),
-    PlaceCandidate(
-        place_id="S_AEON",
-        label="Khu vực Aeon Mall Long Biên",
-        subtitle="Điểm mẫu · Cổ Linh, Long Biên, Hà Nội",
-        latitude=21.0205,
-        longitude=105.89,
-        source="preset",
-        in_corridor=True,
-    ),
-    PlaceCandidate(
-        place_id="S_COLINH_MID",
-        label="Đường Cổ Linh (Trạm Petrolimex)",
-        subtitle="Điểm mẫu · Long Biên, Hà Nội",
-        latitude=21.0214,
-        longitude=105.901,
-        source="preset",
-        in_corridor=True,
-    ),
-    PlaceCandidate(
-        place_id="D_VINUNI",
-        label="Đại học VinUniversity Ocean Park",
-        subtitle="Đích mẫu · Gia Lâm, Hà Nội",
-        latitude=20.9856,
-        longitude=105.945,
-        source="preset",
-        in_corridor=True,
-    ),
-    PlaceCandidate(
-        place_id="D_OCEANPARK_GATE",
-        label="Cổng chào Vinhomes Ocean Park 1",
-        subtitle="Đích mẫu · Gia Lâm, Hà Nội",
-        latitude=20.995,
-        longitude=105.938,
-        source="preset",
-        in_corridor=True,
-    ),
-)
+@dataclass(frozen=True)
+class PlaceSearchResult:
+    results: List[PlaceCandidate]
+    geocoder_status: GeocoderStatus
+    provider: Optional[GeocoderProvider] = None
+    error_detail: Optional[str] = None
+
 
 _POI_CATEGORY_LABELS: Dict[str, str] = {
     "fuel": "Trạm xăng",
@@ -118,8 +77,8 @@ def normalize_vi(text: str) -> str:
 
 def is_in_corridor(lat: float, lon: float) -> bool:
     return (
-        CORRIDOR_BBOX["lat_min"] <= lat <= CORRIDOR_BBOX["lat_max"]
-        and CORRIDOR_BBOX["lon_min"] <= lon <= CORRIDOR_BBOX["lon_max"]
+        DEFAULT_HANOI_BBOX["lat_min"] <= lat <= DEFAULT_HANOI_BBOX["lat_max"]
+        and DEFAULT_HANOI_BBOX["lon_min"] <= lon <= DEFAULT_HANOI_BBOX["lon_max"]
     )
 
 
@@ -236,33 +195,54 @@ def _parse_nominatim_items(items: List[Dict[str, Any]]) -> List[PlaceCandidate]:
     return results
 
 
+def _parse_retry_after(header_value: Optional[str], default_sec: float) -> float:
+    if not header_value:
+        return default_sec
+    try:
+        parsed = float(header_value.strip())
+    except ValueError:
+        return default_sec
+    return max(5.0, min(120.0, parsed))
+
+
 class PlaceSearchService:
     """
-    Hybrid place search combining local corridor presets/POIs with live
-    Photon and Nominatim geocoding fallback.
+    Hybrid place search combining real OSM POIs with rate-limited, LRU-cached
+    Photon and Nominatim geocoding. Surfaces geocoder outages and rate limits explicitly.
     """
 
-    def __init__(self) -> None:
-        self._cache: Dict[Tuple[str, str], Tuple[float, List[PlaceCandidate]]] = {}
+    def __init__(
+        self,
+        *,
+        nominatim_min_interval_sec: float = 1.1,
+        nominatim_backoff_sec: float = 30.0,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._cache: OrderedDict[
+            str,
+            Tuple[float, float, List[PlaceCandidate], Optional[GeocoderProvider]],
+        ] = OrderedDict()
+        self._nominatim_min_interval_sec = nominatim_min_interval_sec
+        self._nominatim_backoff_sec = nominatim_backoff_sec
+        self._clock = clock
+        self._nominatim_lock = asyncio.Lock()
+        self._last_nominatim_ts: Optional[float] = None
+        self._nominatim_blocked_until: float = 0.0
 
     def _search_local(
         self,
         norm_query: str,
         local_pois: Sequence[POI],
         limit: int,
+        coverage_fn: Callable[[float, float], bool],
     ) -> List[PlaceCandidate]:
         matches: List[PlaceCandidate] = []
-        for preset in PRESET_PLACES:
-            haystack = normalize_vi(f"{preset.label} {preset.subtitle}")
-            if not norm_query or norm_query in haystack:
-                matches.append(preset)
-
         for poi in local_pois:
             cat_value = poi.category.value if hasattr(poi.category, "value") else str(poi.category)
             cat_label = _POI_CATEGORY_LABELS.get(cat_value, cat_value)
-            subtitle = _join_unique_parts([cat_label, poi.brand, "Corridor Hà Nội"])
+            subtitle = _join_unique_parts([cat_label, poi.brand, "OSM Hà Nội"])
             haystack = normalize_vi(f"{poi.name} {poi.brand or ''} {cat_label}")
-            if norm_query and norm_query in haystack:
+            if not norm_query or norm_query in haystack:
                 lat = poi.access_entry.latitude
                 lon = poi.access_entry.longitude
                 matches.append(
@@ -273,38 +253,72 @@ class PlaceSearchService:
                         latitude=lat,
                         longitude=lon,
                         source="corridor_poi",
-                        in_corridor=is_in_corridor(lat, lon),
+                        in_corridor=coverage_fn(lat, lon),
                     )
                 )
+            if len(matches) >= limit:
+                break
 
-        return matches[:limit]
+        return matches
+
+    async def _acquire_nominatim_slot(self) -> bool:
+        async with self._nominatim_lock:
+            now = self._clock()
+            if now < self._nominatim_blocked_until:
+                return False
+            if self._last_nominatim_ts is not None:
+                elapsed = now - self._last_nominatim_ts
+                wait_sec = self._nominatim_min_interval_sec - elapsed
+                if wait_sec > 0:
+                    await asyncio.sleep(wait_sec)
+            self._last_nominatim_ts = self._clock()
+            return True
 
     async def _fetch_remote_geocoder(
         self,
         query: str,
         limit: int,
         http_client: Optional[httpx.AsyncClient],
-    ) -> List[PlaceCandidate]:
+    ) -> Tuple[List[PlaceCandidate], GeocoderStatus, Optional[GeocoderProvider], Optional[str]]:
         own_client = http_client is None
         client = http_client or httpx.AsyncClient(timeout=3.5)
+        photon_error: Optional[str] = None
         try:
             try:
                 resp = await client.get(
                     PHOTON_URL,
                     params={
                         "q": query,
-                        "lat": 21.008,
-                        "lon": 105.885,
+                        "lat": 21.02,
+                        "lon": 105.87,
                         "limit": limit,
-                        "bbox": f"{VIETNAM_BBOX['lon_min']},{VIETNAM_BBOX['lat_min']},{VIETNAM_BBOX['lon_max']},{VIETNAM_BBOX['lat_max']}",
+                        "bbox": (
+                            f"{VIETNAM_BBOX['lon_min']},{VIETNAM_BBOX['lat_min']},"
+                            f"{VIETNAM_BBOX['lon_max']},{VIETNAM_BBOX['lat_max']}"
+                        ),
                     },
                 )
                 if resp.status_code == 200:
                     parsed = _parse_photon_features(resp.json())
                     if parsed:
-                        return parsed
+                        return parsed, "ok", "photon", None
+                    photon_error = None
+                else:
+                    photon_error = f"Photon HTTP {resp.status_code}"
+                    logger.warning("Photon returned status %s for %r", resp.status_code, query)
             except (httpx.HTTPError, ValueError) as exc:
+                photon_error = f"Photon error: {exc}"
                 logger.warning("Photon geocoder lookup failed for %r: %s", query, exc)
+
+            # Fallback to Nominatim under strict 1 req/s rate limit + 429 circuit breaker
+            slot_acquired = await self._acquire_nominatim_slot()
+            if not slot_acquired:
+                return (
+                    [],
+                    "rate_limited",
+                    None,
+                    "Nominatim đang tạm giãn cách sau HTTP 429.",
+                )
 
             try:
                 resp = await client.get(
@@ -315,21 +329,54 @@ class PlaceSearchService:
                         "countrycodes": "vn",
                         "addressdetails": 1,
                         "limit": limit,
-                        "viewbox": "105.75,21.12,106.02,20.92",
+                        "viewbox": (
+                            f"{DEFAULT_HANOI_BBOX['lon_min']},{DEFAULT_HANOI_BBOX['lat_max']},"
+                            f"{DEFAULT_HANOI_BBOX['lon_max']},{DEFAULT_HANOI_BBOX['lat_min']}"
+                        ),
                     },
-                    headers={"User-Agent": "DirectionEvalCockpit/1.0"},
+                    headers={"User-Agent": "DirectionEvalCockpit/1.0 (+local-eval)"},
                 )
                 if resp.status_code == 200:
                     payload = resp.json()
                     if isinstance(payload, list):
-                        return _parse_nominatim_items(payload)
+                        return _parse_nominatim_items(payload), "ok", "nominatim", None
+                    return [], "unavailable", None, "Nominatim trả về dữ liệu không hợp lệ."
+                if resp.status_code == 429:
+                    backoff = _parse_retry_after(
+                        resp.headers.get("Retry-After"),
+                        self._nominatim_backoff_sec,
+                    )
+                    self._nominatim_blocked_until = self._clock() + backoff
+                    logger.warning(
+                        "Nominatim HTTP 429 for %r; backing off for %.1fs",
+                        query,
+                        backoff,
+                    )
+                    return (
+                        [],
+                        "rate_limited",
+                        None,
+                        f"Nominatim giới hạn tốc độ (HTTP 429), tạm nghỉ {int(backoff)}s.",
+                    )
+                nom_err = f"Nominatim HTTP {resp.status_code}"
+                logger.warning("Nominatim returned status %s for %r", resp.status_code, query)
+                return [], "unavailable", None, photon_error or nom_err
             except (httpx.HTTPError, ValueError) as exc:
                 logger.warning("Nominatim geocoder lookup failed for %r: %s", query, exc)
-
-            return []
+                return [], "unavailable", None, photon_error or f"Nominatim error: {exc}"
         finally:
             if own_client:
                 await client.aclose()
+
+    def _apply_coverage(
+        self,
+        candidates: Sequence[PlaceCandidate],
+        coverage_fn: Callable[[float, float], bool],
+    ) -> List[PlaceCandidate]:
+        return [
+            replace(c, in_corridor=coverage_fn(c.latitude, c.longitude))
+            for c in candidates
+        ]
 
     def _merge_and_dedupe(
         self,
@@ -359,31 +406,88 @@ class PlaceSearchService:
 
         return merged
 
+    def _prune_and_insert_cache(
+        self,
+        key: str,
+        now: float,
+        ttl_sec: float,
+        results: List[PlaceCandidate],
+        provider: Optional[GeocoderProvider],
+    ) -> None:
+        expired_keys = [
+            k for k, (ts, entry_ttl, _, _) in self._cache.items()
+            if (now - ts) >= entry_ttl
+        ]
+        for k in expired_keys:
+            del self._cache[k]
+
+        while len(self._cache) >= CACHE_MAX_ENTRIES:
+            self._cache.popitem(last=False)
+
+        self._cache[key] = (now, ttl_sec, results, provider)
+        self._cache.move_to_end(key)
+
+    async def search_with_meta(
+        self,
+        query: str,
+        *,
+        local_pois: Sequence[POI] = (),
+        coverage_checker: Optional[Callable[[float, float], bool]] = None,
+        limit: int = 8,
+        http_client: Optional[httpx.AsyncClient] = None,
+    ) -> PlaceSearchResult:
+        coverage_fn = coverage_checker or is_in_corridor
+        trimmed = query.strip()
+        norm_query = normalize_vi(trimmed)
+        local_matches = self._search_local(norm_query, local_pois, limit, coverage_fn)
+
+        if len(trimmed) < 2 or len(local_matches) >= limit:
+            return PlaceSearchResult(
+                results=local_matches[:limit],
+                geocoder_status="local_only",
+            )
+
+        now = self._clock()
+        cached = self._cache.get(norm_query)
+        if cached and (now - cached[0]) < cached[1]:
+            self._cache.move_to_end(norm_query)
+            remote_raw = cached[2]
+            provider = cached[3]
+            geocoder_status: GeocoderStatus = "ok"
+            error_detail = None
+        else:
+            if cached:
+                del self._cache[norm_query]
+            remote_raw, geocoder_status, provider, error_detail = (
+                await self._fetch_remote_geocoder(trimmed, limit, http_client)
+            )
+            if geocoder_status == "ok":
+                ttl = CACHE_TTL_SEC if remote_raw else EMPTY_RESULT_TTL_SEC
+                self._prune_and_insert_cache(norm_query, now, ttl, remote_raw, provider)
+
+        tagged_remote = self._apply_coverage(remote_raw, coverage_fn)
+        merged = self._merge_and_dedupe(local_matches, tagged_remote, limit)
+        return PlaceSearchResult(
+            results=merged,
+            geocoder_status=geocoder_status,
+            provider=provider,
+            error_detail=error_detail,
+        )
+
     async def search(
         self,
         query: str,
         *,
-        network_type: str = "sample",
         local_pois: Sequence[POI] = (),
+        coverage_checker: Optional[Callable[[float, float], bool]] = None,
         limit: int = 8,
         http_client: Optional[httpx.AsyncClient] = None,
     ) -> List[PlaceCandidate]:
-        trimmed = query.strip()
-        norm_query = normalize_vi(trimmed)
-        local_matches = self._search_local(norm_query, local_pois, limit)
-
-        if len(trimmed) < 2 or len(local_matches) >= limit:
-            return local_matches[:limit]
-
-        cache_key = (network_type, norm_query)
-        now = time.monotonic()
-        cached = self._cache.get(cache_key)
-        if cached and (now - cached[0]) < CACHE_TTL_SEC:
-            remote_matches = cached[1]
-        else:
-            remote_matches = await self._fetch_remote_geocoder(trimmed, limit, http_client)
-            if len(self._cache) >= CACHE_MAX_ENTRIES:
-                self._cache.clear()
-            self._cache[cache_key] = (now, remote_matches)
-
-        return self._merge_and_dedupe(local_matches, remote_matches, limit)
+        response = await self.search_with_meta(
+            query,
+            local_pois=local_pois,
+            coverage_checker=coverage_checker,
+            limit=limit,
+            http_client=http_client,
+        )
+        return response.results
