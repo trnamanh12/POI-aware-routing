@@ -1,0 +1,227 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createAgent } from '@ui-sdk/react/agent';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { NavigationMap } from './NavigationMap';
+
+const leafletMocks = vi.hoisted(() => {
+  const mapInstance = {
+    setView: vi.fn(),
+    on: vi.fn(),
+    remove: vi.fn(),
+    removeLayer: vi.fn(),
+    fitBounds: vi.fn(),
+    panTo: vi.fn(),
+    invalidateSize: vi.fn(),
+  };
+  mapInstance.setView.mockReturnValue(mapInstance);
+
+  const bounds = {
+    pad: vi.fn(),
+    extend: vi.fn(),
+  };
+  bounds.pad.mockReturnValue(bounds);
+  bounds.extend.mockReturnValue(bounds);
+
+  const tileLayerCalls: Array<{ url: string; options: Record<string, unknown> }> = [];
+
+  const map = vi.fn(() => mapInstance);
+  const layerGroup = vi.fn(() => {
+    const group = {
+      addTo: vi.fn(),
+      clearLayers: vi.fn(),
+    };
+    group.addTo.mockReturnValue(group);
+    return group;
+  });
+  const tileLayer = vi.fn((url: string, options: Record<string, unknown>) => {
+    tileLayerCalls.push({ url, options });
+    const layer = { addTo: vi.fn() };
+    layer.addTo.mockReturnValue(layer);
+    return layer;
+  });
+  const polyline = vi.fn(() => {
+    const line = {
+      addTo: vi.fn(),
+      getBounds: vi.fn(() => bounds),
+    };
+    line.addTo.mockReturnValue(line);
+    return line;
+  });
+  const marker = vi.fn(() => {
+    const m = {
+      addTo: vi.fn(),
+      bindPopup: vi.fn(),
+      setLatLng: vi.fn(),
+    };
+    m.addTo.mockReturnValue(m);
+    return m;
+  });
+  const circle = vi.fn(() => {
+    const c = {
+      addTo: vi.fn(),
+      setLatLng: vi.fn(),
+      setRadius: vi.fn(),
+    };
+    c.addTo.mockReturnValue(c);
+    return c;
+  });
+  const divIcon = vi.fn((opts: unknown) => opts);
+  const controlZoom = vi.fn(() => ({ addTo: vi.fn() }));
+
+  return {
+    mapInstance,
+    bounds,
+    tileLayerCalls,
+    map,
+    layerGroup,
+    tileLayer,
+    polyline,
+    marker,
+    circle,
+    divIcon,
+    controlZoom,
+  };
+});
+
+vi.mock('leaflet', () => ({
+  default: {
+    map: leafletMocks.map,
+    layerGroup: leafletMocks.layerGroup,
+    tileLayer: leafletMocks.tileLayer,
+    polyline: leafletMocks.polyline,
+    marker: leafletMocks.marker,
+    circle: leafletMocks.circle,
+    divIcon: leafletMocks.divIcon,
+    control: {
+      zoom: leafletMocks.controlZoom,
+    },
+  },
+}));
+
+const agent = createAgent();
+
+const BASE_PROPS = {
+  edges: [],
+  pois: [],
+  startCoord: { latitude: 21.01234, longitude: 105.82115, name: 'Vĩnh Tuy' },
+  destCoord: { latitude: 20.9856, longitude: 105.945, name: 'VinUni' },
+  initialRoute: [
+    [21.01234, 105.82115] as [number, number],
+    [20.9856, 105.945] as [number, number],
+  ],
+  leg1Route: [],
+  leg2Route: [],
+  carPosition: [21.01234, 105.82115] as [number, number],
+  carHeading: 80,
+  speedMps: 16.6,
+  progressPct: 10,
+  selectedPoi: null,
+  clickPickState: null,
+  onMapClickPick: vi.fn(),
+};
+
+describe('NavigationMap tile layers and ui-sdk controls', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    leafletMocks.tileLayerCalls.length = 0;
+    leafletMocks.mapInstance.setView.mockReturnValue(leafletMocks.mapInstance);
+    leafletMocks.bounds.pad.mockReturnValue(leafletMocks.bounds);
+    leafletMocks.bounds.extend.mockReturnValue(leafletMocks.bounds);
+  });
+
+  test('configures CartoDB Dark Matter, CartoDB Voyager, and Esri World Imagery with explicit maxNativeZoom and maxZoom 20', async () => {
+    const user = userEvent.setup();
+    render(<NavigationMap {...BASE_PROPS} />);
+
+    expect(leafletMocks.map).toHaveBeenCalledWith(
+      expect.any(HTMLDivElement),
+      expect.objectContaining({ maxZoom: 20 })
+    );
+
+    const darkCall = leafletMocks.tileLayerCalls.at(-1);
+    expect(darkCall).toMatchObject({
+      url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+      options: expect.objectContaining({ subdomains: 'abcd', maxNativeZoom: 19, maxZoom: 20 }),
+    });
+
+    await user.click(screen.getByRole('radio', { name: 'Sáng' }));
+    const lightCall = leafletMocks.tileLayerCalls.at(-1);
+    expect(lightCall).toMatchObject({
+      url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+      options: expect.objectContaining({ subdomains: 'abcd', maxNativeZoom: 19, maxZoom: 20 }),
+    });
+
+    await user.click(screen.getByRole('radio', { name: 'Vệ tinh' }));
+    const satelliteCall = leafletMocks.tileLayerCalls.at(-1);
+    expect(satelliteCall).toMatchObject({
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      options: expect.objectContaining({ maxNativeZoom: 17, maxZoom: 20 }),
+    });
+
+    for (const call of leafletMocks.tileLayerCalls) {
+      expect(call.url).not.toContain('World_Dark_Gray');
+      expect(call.url).not.toContain('World_Street_Map');
+    }
+  });
+
+  test('an agent can discover all map controls, switch basemaps, and toggle map state', async () => {
+    render(<NavigationMap {...BASE_PROPS} />);
+
+    const components = agent
+      .snapshot()
+      .filter((entry) => !entry.offPage && entry.component !== 'more');
+
+    for (const entry of components) {
+      expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    }
+
+    const labels = components.map((entry) => entry.label);
+    for (const expectedLabel of ['Theo dõi xe', 'Toàn lộ trình', 'Nền bản đồ', 'Chú giải']) {
+      expect(labels, `${expectedLabel} is missing from the snapshot`).toContain(expectedLabel);
+    }
+
+    const result = await agent.act({
+      steps: [
+        { ref: 'Nền bản đồ', action: 'setValue', args: ['Sáng'] },
+        { ref: 'Nền bản đồ', action: 'setValue', args: ['Vệ tinh'] },
+        { ref: 'Chú giải', action: 'toggle' },
+        { ref: 'Toàn lộ trình', action: 'press' },
+      ],
+    });
+
+    expect(result.ok, result.error?.message).toBe(true);
+    expect(
+      leafletMocks.tileLayerCalls.some((c) => c.url.includes('basemaps.cartocdn.com/rastertiles/voyager'))
+    ).toBe(true);
+    expect(leafletMocks.tileLayerCalls.at(-1)).toMatchObject({
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      options: expect.objectContaining({ maxNativeZoom: 17, maxZoom: 20 }),
+    });
+    expect(leafletMocks.mapInstance.fitBounds).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Theo dõi xe' }).getAttribute('aria-pressed')).toBe(
+      'false'
+    );
+  });
+
+  test('keyboard navigation switches basemap styles and toggles legend', async () => {
+    const user = userEvent.setup();
+    render(<NavigationMap {...BASE_PROPS} />);
+
+    const darkRadio = screen.getByRole('radio', { name: 'Tối' });
+    darkRadio.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('radio', { name: 'Sáng' }).getAttribute('aria-checked')).toBe('true');
+
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('radio', { name: 'Vệ tinh' }).getAttribute('aria-checked')).toBe(
+      'true'
+    );
+
+    const legendToggle = screen.getByRole('button', { name: 'Chú giải' });
+    const wasOpen = legendToggle.getAttribute('aria-pressed') === 'true';
+    legendToggle.focus();
+    await user.keyboard(' ');
+    expect(legendToggle.getAttribute('aria-pressed')).toBe(String(!wasOpen));
+  });
+});

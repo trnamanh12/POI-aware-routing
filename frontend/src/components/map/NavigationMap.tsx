@@ -1,8 +1,14 @@
+import { Button } from '@ui-sdk/react/button';
+import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from '@ui-sdk/react/segmented-control';
+import { Toggle, ToggleIcon } from '@ui-sdk/react/toggle';
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Crosshair, Layers, Map as MapIcon, Maximize2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Crosshair, Map as MapIcon, Maximize2 } from 'lucide-react';
 import { computeKinematicDMin, type LatLngTuple } from '@/lib/geo';
 import type {
   ClickPickState,
@@ -11,6 +17,51 @@ import type {
   POI,
   SelectedPOI,
 } from '@/types/telemetry';
+
+type MapStyle = 'dark' | 'light' | 'satellite';
+
+const MAP_MAX_ZOOM = 20;
+
+interface TileLayerSpec {
+  url: string;
+  options: L.TileLayerOptions;
+}
+
+// Explicit maxNativeZoom lets Leaflet upscale beyond native coverage instead of requesting ArcGIS error tiles.
+const MAP_TILE_LAYERS: Record<MapStyle, TileLayerSpec> = {
+  dark: {
+    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    options: {
+      subdomains: 'abcd',
+      maxNativeZoom: 19,
+      maxZoom: MAP_MAX_ZOOM,
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+    },
+  },
+  light: {
+    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+    options: {
+      subdomains: 'abcd',
+      maxNativeZoom: 19,
+      maxZoom: MAP_MAX_ZOOM,
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+    },
+  },
+  satellite: {
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    options: {
+      maxNativeZoom: 17,
+      maxZoom: MAP_MAX_ZOOM,
+      attribution: 'Tiles &copy; Esri',
+    },
+  },
+};
+
+const MAP_STYLE_OPTIONS: ReadonlyArray<{ value: MapStyle; label: string }> = [
+  { value: 'dark', label: 'Tối' },
+  { value: 'light', label: 'Sáng' },
+  { value: 'satellite', label: 'Vệ tinh' },
+];
 
 interface NavigationMapProps {
   edges: MapEdge[];
@@ -59,23 +110,16 @@ const POI_STYLE_MAP: Record<
   },
 };
 
-function attachBaseTiles(map: L.Map, theme: 'dark' | 'light'): L.LayerGroup {
+const NETWORK_EDGE_STYLES: Record<MapStyle, { color: string; opacity: number }> = {
+  dark: { color: '#334155', opacity: 0.55 },
+  light: { color: '#64748b', opacity: 0.45 },
+  satellite: { color: '#e2e8f0', opacity: 0.45 },
+};
+
+function attachBaseTiles(map: L.Map, style: MapStyle): L.LayerGroup {
   const group = L.layerGroup().addTo(map);
-  if (theme === 'dark') {
-    L.tileLayer(
-      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-      { maxZoom: 19 }
-    ).addTo(group);
-    L.tileLayer(
-      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-      { maxZoom: 19, opacity: 0.85 }
-    ).addTo(group);
-  } else {
-    L.tileLayer(
-      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-      { maxZoom: 19 }
-    ).addTo(group);
-  }
+  const spec = MAP_TILE_LAYERS[style];
+  L.tileLayer(spec.url, spec.options).addTo(group);
   return group;
 }
 
@@ -97,7 +141,7 @@ export function NavigationMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
 
-  const [mapTheme, setMapTheme] = useState<'dark' | 'light'>('dark');
+  const [mapStyle, setMapStyle] = useState<MapStyle>('dark');
   const [followCar, setFollowCar] = useState<boolean>(true);
   const [legendOpen, setLegendOpen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 640 : true
@@ -126,18 +170,18 @@ export function NavigationMap({
     onMapClickPickRef.current = onMapClickPick;
   }, [onMapClickPick]);
 
-  // Initialize Leaflet map with ArcGIS Dark Gray / Street basemap (no API key watermark)
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
     const map = L.map(containerRef.current, {
       zoomControl: false,
       attributionControl: false,
+      maxZoom: MAP_MAX_ZOOM,
     }).setView([21.008, 105.885], 13);
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-    tileLayerGroupRef.current = attachBaseTiles(map, mapTheme);
+    tileLayerGroupRef.current = attachBaseTiles(map, mapStyle);
     networkLayerRef.current = L.layerGroup().addTo(map);
     poiLayerRef.current = L.layerGroup().addTo(map);
 
@@ -161,7 +205,6 @@ export function NavigationMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Update tile layer theme when mapTheme changes
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -170,10 +213,9 @@ export function NavigationMap({
       map.removeLayer(tileLayerGroupRef.current);
     }
 
-    tileLayerGroupRef.current = attachBaseTiles(map, mapTheme);
-  }, [mapTheme]);
+    tileLayerGroupRef.current = attachBaseTiles(map, mapStyle);
+  }, [mapStyle]);
 
-  // Render edge network
   useEffect(() => {
     const layer = networkLayerRef.current;
     if (!layer) return;
@@ -181,19 +223,19 @@ export function NavigationMap({
 
     if (edges.length === 0) return;
 
+    const edgeStyle = NETWORK_EDGE_STYLES[mapStyle];
     edges.forEach((edge) => {
       if (edge.polyline && edge.polyline.length >= 2) {
         const latlngs: LatLngTuple[] = edge.polyline.map((c) => [c.latitude, c.longitude]);
         L.polyline(latlngs, {
-          color: mapTheme === 'dark' ? '#334155' : '#94a3b8',
+          color: edgeStyle.color,
           weight: 2,
-          opacity: 0.55,
+          opacity: edgeStyle.opacity,
         }).addTo(layer);
       }
     });
-  }, [edges, mapTheme]);
+  }, [edges, mapStyle]);
 
-  // Render POIs with crisp vector markers
   useEffect(() => {
     const layer = poiLayerRef.current;
     if (!layer) return;
@@ -226,7 +268,6 @@ export function NavigationMap({
     });
   }, [pois]);
 
-  // Render Start (S) and Destination (D) markers
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -259,7 +300,6 @@ export function NavigationMap({
     }).addTo(map);
   }, [startCoord, destCoord]);
 
-  // Render route polylines (Initial S->D vs Leg 1 + Leg 2)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -302,7 +342,6 @@ export function NavigationMap({
     }
   }, [initialRoute, leg1Route, leg2Route]);
 
-  // Render & smoothly rotate Car Marker + Kinematic safety circle
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !carPosition) return;
@@ -356,7 +395,6 @@ export function NavigationMap({
     }
   }, [carPosition, carHeading, speedMps, followCar]);
 
-  // Render pulsing Geofence circle around selected POI
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -381,18 +419,22 @@ export function NavigationMap({
     }
   }, [selectedPoi]);
 
-  const handleRecenter = () => {
-    if (!mapRef.current) return;
-    if (carPosition) {
+  const handleFollowCarChange = (nextPressed: boolean) => {
+    setFollowCar(nextPressed);
+    if (nextPressed && mapRef.current && carPosition) {
       mapRef.current.setView(carPosition, 14, { animate: true });
-      setFollowCar(true);
     }
   };
 
   const handleFitRoute = () => {
-    if (!mapRef.current) return;
+    const map = mapRef.current;
+    if (!map) return;
     if (initialRouteRef.current) {
-      mapRef.current.fitBounds(initialRouteRef.current.getBounds().pad(0.15));
+      map.fitBounds(initialRouteRef.current.getBounds().pad(0.15));
+      setFollowCar(false);
+    } else if (leg1RouteRef.current && leg2RouteRef.current) {
+      const combined = leg1RouteRef.current.getBounds().extend(leg2RouteRef.current.getBounds());
+      map.fitBounds(combined.pad(0.15));
       setFollowCar(false);
     }
   };
@@ -401,79 +443,75 @@ export function NavigationMap({
     <div className="relative h-full w-full">
       <div
         ref={containerRef}
-        className={`z-10 h-full w-full bg-[#0b0e13] ${clickPickState ? 'cursor-crosshair' : ''}`}
+        className={`z-10 h-full w-full ${mapStyle === 'light' ? 'bg-[#e5e7eb]' : 'bg-background'} ${
+          clickPickState ? 'cursor-crosshair' : ''
+        }`}
       />
 
-      {/* TOP-LEFT MAP TOOLBAR */}
-      <div className="absolute top-3 left-3 z-20 flex items-center gap-1 rounded-lg border border-white/[0.1] bg-[#11151c]/95 p-1 shadow-xl backdrop-blur-md">
-        <Button
-          type="button"
-          size="xs"
-          variant="ghost"
-          onClick={handleRecenter}
-          className={`h-8 gap-1.5 px-2.5 text-xs font-medium ${
-            followCar
-              ? 'bg-teal-600 text-white hover:bg-teal-500 hover:text-white'
-              : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
-          }`}
+      <div className="absolute top-3 right-3 z-20 flex flex-wrap items-center justify-end gap-1.5 rounded-xl border border-border bg-[var(--panel-bg)] p-1 shadow-xl backdrop-blur-md">
+        <Toggle
+          pressed={followCar}
+          onPressedChange={handleFollowCarChange}
+          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-secondary-foreground transition-colors hover:bg-accent hover:text-foreground data-pressed:bg-primary data-pressed:font-semibold data-pressed:text-primary-foreground data-pressed:hover:bg-teal-400"
           title="Tự động bám theo xe"
-          aria-label="Khóa góc nhìn theo vị trí xe"
         >
-          <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
+          <ToggleIcon>
+            <Crosshair className="h-4 w-4" aria-hidden="true" />
+          </ToggleIcon>
           <span>Theo dõi xe</span>
-        </Button>
+        </Toggle>
 
         <Button
-          type="button"
-          size="xs"
-          variant="ghost"
           onClick={handleFitRoute}
-          className="h-8 gap-1.5 px-2.5 text-xs font-medium text-slate-300 hover:bg-white/[0.06] hover:text-white"
+          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-secondary-foreground transition-colors hover:bg-accent hover:text-foreground"
           title="Xem toàn bộ lộ trình S → D"
-          aria-label="Căn chỉnh toàn bộ lộ trình"
         >
-          <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">Toàn lộ trình</span>
+          <Maximize2 className="h-4 w-4" aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only">Toàn lộ trình</span>
         </Button>
 
-        <Button
-          type="button"
-          size="xs"
-          variant="ghost"
-          onClick={() => setMapTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-          className="h-8 gap-1.5 px-2.5 text-xs font-medium text-slate-300 hover:bg-white/[0.06] hover:text-white"
-          title="Chuyển nền bản đồ tối / sáng"
-          aria-label="Đổi giao diện bản đồ ngày và đêm"
-        >
-          <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{mapTheme === 'dark' ? 'Tối' : 'Sáng'}</span>
-        </Button>
+        <span className="h-6 w-px bg-border" aria-hidden="true" />
 
-        <Button
-          type="button"
-          size="xs"
-          variant="ghost"
-          onClick={() => setLegendOpen((v) => !v)}
-          aria-expanded={legendOpen}
-          className={`h-8 gap-1.5 px-2.5 text-xs font-medium ${
-            legendOpen
-              ? 'bg-white/[0.08] text-slate-100'
-              : 'text-slate-400 hover:bg-white/[0.06] hover:text-slate-100'
-          }`}
+        <SegmentedControl
+          aria-label="Nền bản đồ"
+          value={mapStyle}
+          onValueChange={(next) => {
+            if (next === 'dark' || next === 'light' || next === 'satellite') {
+              setMapStyle(next);
+            }
+          }}
+          className="items-center gap-0.5 rounded-lg border border-input bg-background p-0.5"
+        >
+          <SegmentedControlIndicator className="rounded-md bg-secondary" />
+          {MAP_STYLE_OPTIONS.map((option) => (
+            <SegmentedControlItem
+              key={option.value}
+              value={option.value}
+              className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground data-checked:font-semibold data-checked:text-teal-300"
+            >
+              {option.label}
+            </SegmentedControlItem>
+          ))}
+        </SegmentedControl>
+
+        <Toggle
+          pressed={legendOpen}
+          onPressedChange={setLegendOpen}
+          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground data-pressed:bg-accent data-pressed:text-foreground"
           title="Ẩn/hiện chú giải bản đồ"
-          aria-label="Ẩn hoặc hiện chú giải bản đồ"
         >
-          <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="hidden md:inline">Chú giải</span>
-        </Button>
+          <ToggleIcon>
+            <MapIcon className="h-4 w-4" aria-hidden="true" />
+          </ToggleIcon>
+          <span className="sr-only md:not-sr-only">Chú giải</span>
+        </Toggle>
       </div>
 
-      {/* CLICK-PICK INSTRUCTION BANNER */}
       {clickPickState && (
         <div
           role="status"
           aria-live="polite"
-          className="absolute top-14 left-3 z-20 rounded-lg border border-amber-500/40 bg-[#11151c]/95 px-3 py-2 text-xs font-medium text-amber-200 shadow-xl"
+          className="absolute top-16 left-1/2 z-20 -translate-x-1/2 rounded-xl border border-amber-500/45 bg-[var(--panel-bg)] px-4 py-2.5 text-[13px] font-medium text-amber-200 shadow-xl backdrop-blur-md"
         >
           {clickPickState === 'start'
             ? 'Nhấp lên bản đồ để đặt điểm xuất phát (S).'
@@ -481,16 +519,15 @@ export function NavigationMap({
         </div>
       )}
 
-      {/* TOP-RIGHT COMPACT MAP LEGEND */}
       {legendOpen && (
-        <div className="absolute top-14 left-3 z-20 w-56 rounded-lg border border-white/[0.1] bg-[#11151c]/95 p-3 text-xs shadow-xl backdrop-blur-md sm:top-3 sm:left-auto sm:right-3">
-          <div className="mb-2 border-b border-white/[0.08] pb-1.5 text-[11px] font-medium text-slate-300">
+        <div className="absolute top-16 right-3 z-20 w-60 rounded-xl border border-border bg-[var(--panel-bg)] p-3.5 text-[13px] shadow-xl backdrop-blur-md">
+          <div className="mb-2 border-b border-border pb-1.5 text-[13px] font-semibold text-foreground">
             Lớp điều hướng
           </div>
-          <div className="space-y-1.5 text-[11px]">
+          <div className="space-y-2 text-[13px]">
             <div className="flex items-center gap-2">
               <span className="inline-block h-1 w-4 rounded bg-sky-400" />
-              <span className="text-slate-300">Tuyến gốc (S → D)</span>
+              <span className="text-secondary-foreground">Tuyến gốc (S → D)</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="inline-block h-1.5 w-4 rounded bg-teal-400" />
