@@ -75,6 +75,7 @@ interface NavigationMapProps {
   progressPct: number;
   selectedPoi: SelectedPOI | null;
   clickPickState: ClickPickState;
+  leftPanelOpen?: boolean;
   rightPanelOpen?: boolean;
   onMapClickPick: (lat: number, lng: number) => void;
 }
@@ -135,6 +136,7 @@ export function NavigationMap({
   speedMps,
   selectedPoi,
   clickPickState,
+  leftPanelOpen = false,
   rightPanelOpen = false,
   onMapClickPick,
 }: NavigationMapProps) {
@@ -458,13 +460,17 @@ export function NavigationMap({
   };
 
   return (
-    <div className="relative h-full w-full">
-      <div
-        ref={containerRef}
-        className={`z-10 h-full w-full ${
-          mapStyle === 'dark' ? 'map-theme-dark bg-background' : mapStyle === 'light' ? 'bg-[#e5e7eb]' : 'bg-background'
-        } ${clickPickState ? 'cursor-crosshair' : ''}`}
-      />
+    <div
+      className={`relative h-full w-full ${
+        mapStyle === 'dark'
+          ? 'map-theme-dark bg-background'
+          : mapStyle === 'light'
+            ? 'bg-[#e5e7eb]'
+            : 'bg-background'
+      } ${clickPickState ? 'map-pick-active' : ''}`}
+    >
+      {/* Keep container className static so React re-renders never overwrite Leaflet's .leaflet-container classes. */}
+      <div ref={containerRef} className="z-10 h-full w-full" />
 
       <div className="absolute top-3 right-3 z-20 flex flex-wrap items-center justify-end gap-1.5 rounded-xl border border-border bg-[var(--panel-bg)] p-1 shadow-xl backdrop-blur-md">
         <Toggle
@@ -529,7 +535,9 @@ export function NavigationMap({
         <div
           role="status"
           aria-live="polite"
-          className="absolute top-16 left-1/2 z-20 -translate-x-1/2 rounded-xl border border-amber-500/45 bg-[var(--panel-bg)] px-4 py-2.5 text-[13px] font-medium text-amber-200 shadow-xl backdrop-blur-md"
+          className={`absolute top-16 left-3 z-20 rounded-xl border border-amber-500/45 bg-[var(--panel-bg)] px-3.5 py-2 text-[13px] font-medium text-amber-200 shadow-xl backdrop-blur-md lg:top-3 ${
+            leftPanelOpen ? 'lg:left-[388px]' : 'lg:left-48'
+          }`}
         >
           {clickPickState === 'start'
             ? 'Nhấp lên bản đồ để đặt điểm xuất phát (S).'

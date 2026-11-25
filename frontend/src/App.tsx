@@ -1423,6 +1423,7 @@ export function App() {
           progressPct={progressPct}
           selectedPoi={selectedPoi}
           clickPickState={clickPickState}
+          leftPanelOpen={isDesktop && leftPanelOpen}
           rightPanelOpen={isDesktop && auditOpen}
           onMapClickPick={handleMapClickPick}
         />

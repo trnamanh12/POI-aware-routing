@@ -25,7 +25,10 @@ const leafletMocks = vi.hoisted(() => {
 
   const tileLayerCalls: Array<{ url: string; options: Record<string, unknown> }> = [];
 
-  const map = vi.fn(() => mapInstance);
+  const map = vi.fn((...args: [el: HTMLElement, opts?: Record<string, unknown>]) => {
+    void args;
+    return mapInstance;
+  });
   const layerGroup = vi.fn(() => {
     const group = {
       addTo: vi.fn(),
@@ -178,6 +181,25 @@ describe('NavigationMap tile layers and ui-sdk controls', () => {
     );
     expect(leafletMocks.marker).not.toHaveBeenCalled();
     expect(leafletMocks.polyline).not.toHaveBeenCalled();
+  });
+
+  test('preserves Leaflet container classes across clickPickState and mapStyle transitions', async () => {
+    const user = userEvent.setup();
+    const { container, rerender } = render(<NavigationMap {...BASE_PROPS} clickPickState={null} />);
+
+    const mapContainer = leafletMocks.map.mock.calls[0]?.[0];
+    expect(mapContainer).toBeInstanceOf(HTMLDivElement);
+    mapContainer.classList.add('leaflet-container', 'leaflet-grab');
+
+    rerender(<NavigationMap {...BASE_PROPS} clickPickState="start" />);
+    expect(mapContainer.classList.contains('leaflet-container')).toBe(true);
+    expect(mapContainer.classList.contains('leaflet-grab')).toBe(true);
+    expect((container.firstElementChild as HTMLElement).classList.contains('map-pick-active')).toBe(
+      true
+    );
+
+    await user.click(screen.getByRole('radio', { name: 'Sáng' }));
+    expect(mapContainer.classList.contains('leaflet-container')).toBe(true);
   });
 
   test('an agent can discover all map controls, switch basemaps, and toggle map state', async () => {
