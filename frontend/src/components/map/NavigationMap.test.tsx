@@ -1,8 +1,9 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createAgent } from '@ui-sdk/react/agent';
+import { createRef } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { NavigationMap } from './NavigationMap';
+import { NavigationMap, type NavigationMapHandle } from './NavigationMap';
 
 const leafletMocks = vi.hoisted(() => {
   type MapHandler = (...args: unknown[]) => void;
@@ -592,6 +593,7 @@ describe('NavigationMap tile layers and ui-sdk controls', () => {
     const followButton = screen.getByRole('button', { name: 'Theo dõi xe' });
     expect(followButton.getAttribute('aria-pressed')).toBe('true');
     leafletMocks.mapInstance.panTo.mockClear();
+    leafletMocks.mapInstance.setView.mockClear();
 
     act(() => {
       leafletMocks.emitMapEvent('dragstart');
@@ -600,6 +602,7 @@ describe('NavigationMap tile layers and ui-sdk controls', () => {
 
     rerender(<NavigationMap {...BASE_PROPS} carPosition={[21.015, 105.83]} />);
     expect(leafletMocks.mapInstance.panTo).not.toHaveBeenCalled();
+    expect(leafletMocks.mapInstance.setView).not.toHaveBeenCalled();
 
     leafletMocks.mapInstance.setView.mockImplementation(() => {
       leafletMocks.emitMapEvent('zoomstart');
@@ -612,6 +615,45 @@ describe('NavigationMap tile layers and ui-sdk controls', () => {
       leafletMocks.emitMapEvent('zoomstart');
     });
     expect(followButton.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  test('updates marker imperatively via mapControllerRef with non-animated setView tracking and preserves position across speed changes', () => {
+    const controllerRef = createRef<NavigationMapHandle | null>();
+    const { rerender } = render(
+      <NavigationMap {...BASE_PROPS} mapControllerRef={controllerRef} />
+    );
+
+    const carMarker = leafletMocks.marker.mock.results.at(-1)?.value as {
+      setLatLng: ReturnType<typeof vi.fn>;
+    };
+    const kinematicCircle = leafletMocks.circle.mock.results.at(-1)?.value as {
+      setLatLng: ReturnType<typeof vi.fn>;
+      setRadius: ReturnType<typeof vi.fn>;
+    };
+
+    leafletMocks.mapInstance.panTo.mockClear();
+    leafletMocks.mapInstance.setView.mockClear();
+    carMarker.setLatLng.mockClear();
+    kinematicCircle.setLatLng.mockClear();
+    kinematicCircle.setRadius.mockClear();
+
+    expect(controllerRef.current).not.toBeNull();
+    controllerRef.current!.updateVehiclePose([21.011, 105.845], 102.5, 20);
+
+    expect(carMarker.setLatLng).toHaveBeenCalledWith([21.011, 105.845]);
+    expect(kinematicCircle.setLatLng).toHaveBeenCalledWith([21.011, 105.845]);
+    expect(leafletMocks.mapInstance.panTo).not.toHaveBeenCalled();
+    expect(leafletMocks.mapInstance.setView).toHaveBeenCalledWith(
+      [21.011, 105.845],
+      13,
+      { animate: false }
+    );
+
+    // Changing speedMps must update d_min radius without snapping car marker back to stale carPosition prop
+    carMarker.setLatLng.mockClear();
+    rerender(<NavigationMap {...BASE_PROPS} speedMps={25} mapControllerRef={controllerRef} />);
+    expect(carMarker.setLatLng).not.toHaveBeenCalled();
+    expect(kinematicCircle.setRadius).toHaveBeenCalled();
   });
 
   test('unregisters all map listeners and removes map on unmount', () => {

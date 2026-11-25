@@ -188,7 +188,6 @@
 }
 
 .car-marker {
-  transition: transform 0.15s linear;
   transform-origin: center center;
 }
 

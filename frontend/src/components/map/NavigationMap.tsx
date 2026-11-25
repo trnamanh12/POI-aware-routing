@@ -5,7 +5,7 @@ import {
   SegmentedControlItem,
 } from '@ui-sdk/react/segmented-control';
 import { Toggle, ToggleIcon } from '@ui-sdk/react/toggle';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Crosshair, Map as MapIcon, Maximize2 } from 'lucide-react';
@@ -25,7 +25,12 @@ const MAP_MAX_ZOOM = 20;
 const SHOW_NETWORK_OVERLAY_DEFAULT = false;
 const POI_MIN_ZOOM = 13;
 const MAX_VISIBLE_BACKGROUND_POIS = 500;
+const POI_PROGRAMMATIC_SYNC_INTERVAL_MS = 250;
 const CUSTOM_DARK_TILE_URL = import.meta.env.VITE_DARK_TILE_URL?.trim() || '';
+
+export interface NavigationMapHandle {
+  updateVehiclePose: (position: LatLngTuple, headingDeg: number, speedMps: number) => void;
+}
 
 interface TileLayerSpec {
   url: string;
@@ -94,6 +99,7 @@ interface NavigationMapProps {
   clickPickState: ClickPickState;
   leftPanelOpen?: boolean;
   rightPanelOpen?: boolean;
+  mapControllerRef?: RefObject<NavigationMapHandle | null>;
   onMapClickPick: (lat: number, lng: number) => void;
 }
 
@@ -184,6 +190,24 @@ const NETWORK_EDGE_STYLES: Record<MapStyle, { color: string; opacity: number }> 
   satellite: { color: '#e2e8f0', opacity: 0.45 },
 };
 
+const carSvgCache = new WeakMap<L.Marker, HTMLElement>();
+
+function applyCarMarkerRotation(marker: L.Marker, headingDeg: number): void {
+  let el: HTMLElement | null | undefined = carSvgCache.get(marker);
+  if (!el || !el.isConnected) {
+    el =
+      (typeof marker.getElement === 'function'
+        ? marker.getElement()?.querySelector<HTMLElement>('.car-marker')
+        : null) ?? document.getElementById('car-svg');
+    if (el) {
+      carSvgCache.set(marker, el);
+    }
+  }
+  if (el) {
+    el.style.transform = `rotate(${headingDeg}deg)`;
+  }
+}
+
 function attachBaseTiles(map: L.Map, style: MapStyle): L.LayerGroup {
   const group = L.layerGroup().addTo(map);
   const spec = MAP_TILE_LAYERS[style];
@@ -208,6 +232,7 @@ export function NavigationMap({
   clickPickState,
   leftPanelOpen = false,
   rightPanelOpen = false,
+  mapControllerRef,
   onMapClickPick,
 }: NavigationMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -242,7 +267,12 @@ export function NavigationMap({
   const onMapClickPickRef = useRef(onMapClickPick);
   const poisRef = useRef<POI[]>(pois);
   const selectedPoiRef = useRef<SelectedPOI | null>(selectedPoi);
+  const followCarRef = useRef<boolean>(followCar);
+  const carHeadingRef = useRef<number>(carHeading);
+  const speedMpsRef = useRef<number>(speedMps);
+  const latestCarPositionRef = useRef<LatLngTuple | null>(carPosition);
   const lastPoiRenderKeyRef = useRef<string>('');
+  const lastProgrammaticPoiSyncMsRef = useRef<number>(0);
   const isProgrammaticMoveRef = useRef<boolean>(false);
 
   const runProgrammaticCamera = useCallback((action: () => void) => {
@@ -370,15 +400,25 @@ export function NavigationMap({
         setFollowCar(false);
       }
     };
-    const handleViewportChange = () => {
+    const handleMoveEnd = () => {
+      if (isProgrammaticMoveRef.current) {
+        const now = performance.now();
+        if (now - lastProgrammaticPoiSyncMsRef.current < POI_PROGRAMMATIC_SYNC_INTERVAL_MS) {
+          return;
+        }
+        lastProgrammaticPoiSyncMsRef.current = now;
+      }
+      syncVisiblePoisRef.current();
+    };
+    const handleZoomEnd = () => {
       syncVisiblePoisRef.current();
     };
 
     map.on('click', handleMapClick);
     map.on('dragstart', handleUserCameraGesture);
     map.on('zoomstart', handleUserCameraGesture);
-    map.on('moveend', handleViewportChange);
-    map.on('zoomend', handleViewportChange);
+    map.on('moveend', handleMoveEnd);
+    map.on('zoomend', handleZoomEnd);
 
     mapRef.current = map;
 
@@ -393,8 +433,8 @@ export function NavigationMap({
         map.off('click', handleMapClick);
         map.off('dragstart', handleUserCameraGesture);
         map.off('zoomstart', handleUserCameraGesture);
-        map.off('moveend', handleViewportChange);
-        map.off('zoomend', handleViewportChange);
+        map.off('moveend', handleMoveEnd);
+        map.off('zoomend', handleZoomEnd);
       }
       poiPopupRef.current = null;
       vectorRendererRef.current = null;
@@ -573,10 +613,82 @@ export function NavigationMap({
   }, [initialRoute, leg1Route, leg2Route, runProgrammaticCamera]);
 
   useEffect(() => {
+    followCarRef.current = followCar;
+  }, [followCar]);
+
+  const applyVehiclePose = useCallback(
+    (position: LatLngTuple, headingDeg: number, nextSpeedMps: number) => {
+      const map = mapRef.current;
+      if (!map) return;
+
+      latestCarPositionRef.current = position;
+      const dMinM = computeKinematicDMin(nextSpeedMps);
+
+      if (!carMarkerRef.current) {
+        const carIcon = L.divIcon({
+          className: '',
+          html: `
+          <div class="relative flex items-center justify-center w-10 h-10">
+            <div class="absolute inset-0 rounded-full bg-teal-400/25 animate-radar-beacon"></div>
+            <div id="car-svg" class="car-marker relative z-10 w-8 h-8 rounded-full bg-teal-500 border-2 border-white shadow-xl flex items-center justify-center text-slate-950" style="transform: rotate(${headingDeg}deg);">
+              <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current transform -rotate-45" aria-hidden="true">
+                <path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/>
+              </svg>
+            </div>
+          </div>
+        `,
+          iconSize: [40, 40],
+          iconAnchor: [20, 20],
+        });
+        carMarkerRef.current = L.marker(position, {
+          icon: carIcon,
+          zIndexOffset: 2000,
+        }).addTo(map);
+      } else {
+        carMarkerRef.current.setLatLng(position);
+        applyCarMarkerRotation(carMarkerRef.current, headingDeg);
+      }
+
+      if (followCarRef.current) {
+        runProgrammaticCamera(() => {
+          const zoom = typeof map.getZoom === 'function' ? map.getZoom() : 14;
+          map.setView(position, zoom, { animate: false });
+        });
+      }
+
+      if (!kinematicCircleRef.current) {
+        kinematicCircleRef.current = L.circle(position, {
+          radius: dMinM,
+          color: '#f43f5e',
+          fillColor: '#f43f5e',
+          fillOpacity: 0.14,
+          weight: 1.5,
+          dashArray: '4, 4',
+        }).addTo(map);
+      } else {
+        kinematicCircleRef.current.setLatLng(position);
+        kinematicCircleRef.current.setRadius(dMinM);
+      }
+    },
+    [runProgrammaticCamera]
+  );
+
+  useEffect(() => {
+    if (!mapControllerRef) return;
+    mapControllerRef.current = {
+      updateVehiclePose: applyVehiclePose,
+    };
+    return () => {
+      mapControllerRef.current = null;
+    };
+  }, [mapControllerRef, applyVehiclePose]);
+
+  useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
     if (!carPosition) {
+      latestCarPositionRef.current = null;
       if (carMarkerRef.current) {
         map.removeLayer(carMarkerRef.current);
         carMarkerRef.current = null;
@@ -588,56 +700,22 @@ export function NavigationMap({
       return;
     }
 
-    const dMinM = computeKinematicDMin(speedMps);
+    applyVehiclePose(carPosition, carHeadingRef.current, speedMpsRef.current);
+  }, [carPosition, applyVehiclePose]);
 
-    if (!carMarkerRef.current) {
-      const carIcon = L.divIcon({
-        className: '',
-        html: `
-          <div class="relative flex items-center justify-center w-10 h-10">
-            <div class="absolute inset-0 rounded-full bg-teal-400/25 animate-radar-beacon"></div>
-            <div id="car-svg" class="car-marker relative z-10 w-8 h-8 rounded-full bg-teal-500 border-2 border-white shadow-xl flex items-center justify-center text-slate-950" style="transform: rotate(${carHeading}deg);">
-              <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current transform -rotate-45" aria-hidden="true">
-                <path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/>
-              </svg>
-            </div>
-          </div>
-        `,
-        iconSize: [40, 40],
-        iconAnchor: [20, 20],
-      });
-      carMarkerRef.current = L.marker(carPosition, {
-        icon: carIcon,
-        zIndexOffset: 2000,
-      }).addTo(map);
-    } else {
-      carMarkerRef.current.setLatLng(carPosition);
-      const el = document.getElementById('car-svg');
-      if (el) {
-        el.style.transform = `rotate(${carHeading}deg)`;
-      }
+  useEffect(() => {
+    carHeadingRef.current = carHeading;
+    if (carMarkerRef.current) {
+      applyCarMarkerRotation(carMarkerRef.current, carHeading);
     }
+  }, [carHeading]);
 
-    if (followCar) {
-      runProgrammaticCamera(() => {
-        map.panTo(carPosition, { animate: true, duration: 0.25, noMoveStart: true });
-      });
+  useEffect(() => {
+    speedMpsRef.current = speedMps;
+    if (kinematicCircleRef.current) {
+      kinematicCircleRef.current.setRadius(computeKinematicDMin(speedMps));
     }
-
-    if (!kinematicCircleRef.current) {
-      kinematicCircleRef.current = L.circle(carPosition, {
-        radius: dMinM,
-        color: '#f43f5e',
-        fillColor: '#f43f5e',
-        fillOpacity: 0.14,
-        weight: 1.5,
-        dashArray: '4, 4',
-      }).addTo(map);
-    } else {
-      kinematicCircleRef.current.setLatLng(carPosition);
-      kinematicCircleRef.current.setRadius(dMinM);
-    }
-  }, [carPosition, carHeading, speedMps, followCar, runProgrammaticCamera]);
+  }, [speedMps]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -710,10 +788,12 @@ export function NavigationMap({
   }, [selectedPoi]);
 
   const handleFollowCarChange = (nextPressed: boolean) => {
+    followCarRef.current = nextPressed;
     setFollowCar(nextPressed);
-    if (nextPressed && mapRef.current && carPosition) {
+    const targetPos = latestCarPositionRef.current ?? carPosition;
+    if (nextPressed && mapRef.current && targetPos) {
       runProgrammaticCamera(() => {
-        mapRef.current?.setView(carPosition, 14, { animate: true });
+        mapRef.current?.setView(targetPos, 14, { animate: true });
       });
     }
   };
