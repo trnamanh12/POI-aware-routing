@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { Button } from '@ui-sdk/react/button';
+import { Toggle, ToggleIcon } from '@ui-sdk/react/toggle';
 import { Radio, RotateCcw, Volume2, VolumeX } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 
 interface AcousticVoiceAssistantProps {
   ttsMessage: string;
@@ -35,18 +36,17 @@ export const AcousticVoiceAssistant: React.FC<AcousticVoiceAssistantProps> = ({
     <section
       role="region"
       aria-label="Phản hồi giọng nói trợ lý buồng lái"
-      className="space-y-2"
+      className="space-y-2.5"
     >
-      <div className="flex items-center justify-between">
-        <h2 className="flex items-center gap-2 text-xs font-semibold text-slate-200">
-          <Radio className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
+          <Radio className="h-4 w-4 text-primary" aria-hidden="true" />
           <span>Phản hồi giọng nói (TTS)</span>
         </h2>
 
         <div className="flex items-center gap-1">
-          {/* Audio Equalizer */}
           <div
-            className="mr-1 flex h-3.5 items-center gap-0.5 px-1"
+            className="mr-1 flex h-4 items-center gap-0.5 px-1"
             aria-hidden="true"
             title={activeWave ? 'Đang phát âm thanh' : 'Chế độ chờ'}
           >
@@ -77,33 +77,30 @@ export const AcousticVoiceAssistant: React.FC<AcousticVoiceAssistantProps> = ({
             />
           </div>
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={() => setIsMuted((prev) => !prev)}
-            className="h-7 w-7 text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
+          <Toggle
+            pressed={isMuted}
+            onPressedChange={setIsMuted}
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:bg-accent hover:text-foreground data-pressed:border-rose-500/40 data-pressed:bg-rose-500/15 data-pressed:text-rose-300"
             title={isMuted ? 'Bật âm thanh' : 'Tắt tiếng'}
             aria-label={isMuted ? 'Bật âm thanh trợ lý ảo' : 'Tắt tiếng trợ lý ảo'}
           >
-            {isMuted ? (
-              <VolumeX className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
-            ) : (
-              <Volume2 className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
-            )}
-          </Button>
+            <ToggleIcon>
+              {isMuted ? (
+                <VolumeX className="h-4 w-4 text-rose-400" aria-hidden="true" />
+              ) : (
+                <Volume2 className="h-4 w-4 text-primary" aria-hidden="true" />
+              )}
+            </ToggleIcon>
+          </Toggle>
 
           <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
             onClick={handleReplay}
-            className="h-7 w-7 text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             title="Nghe lại lời dẫn đường"
             aria-label="Nghe lại chỉ dẫn giọng nói"
           >
             <RotateCcw
-              className={`h-3.5 w-3.5 ${isReplaying ? 'animate-spin text-teal-400' : ''}`}
+              className={`h-4 w-4 ${isReplaying ? 'animate-spin text-primary' : ''}`}
               aria-hidden="true"
             />
           </Button>
@@ -114,9 +111,9 @@ export const AcousticVoiceAssistant: React.FC<AcousticVoiceAssistantProps> = ({
         role="status"
         aria-live="polite"
         aria-atomic="true"
-        className="rounded-lg border border-white/[0.08] bg-[#0b0e13] px-3 py-2.5"
+        className="rounded-lg border border-border bg-background px-3 py-2.5"
       >
-        <p className="text-xs leading-relaxed text-slate-300">“{ttsMessage}”</p>
+        <p className="text-[13px] leading-relaxed text-secondary-foreground">“{ttsMessage}”</p>
       </div>
     </section>
   );

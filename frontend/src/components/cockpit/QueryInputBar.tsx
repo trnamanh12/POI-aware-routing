@@ -96,13 +96,13 @@ export function QueryInputBar({
 
   return (
     <section className="space-y-3" aria-label="Ra lệnh tìm kiếm điểm dừng">
-      <div className="flex items-center justify-between">
-        <h2 className="flex items-center gap-2 text-xs font-semibold text-slate-200">
-          <Mic className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
+          <Mic className="h-4 w-4 text-primary" aria-hidden="true" />
           <span>Trợ lý dẫn đường</span>
         </h2>
-        <span className="text-[11px] text-slate-400">
-          {isSpeedLocked ? 'Khóa gõ (>80 km/h)' : 'Phím tắt [1–4], [/]'}
+        <span className="text-[13px] text-muted-foreground">
+          {isSpeedLocked ? 'Khóa gõ (>80 km/h)' : 'Phím [1–4], [/]'}
         </span>
       </div>
 
@@ -115,24 +115,24 @@ export function QueryInputBar({
               disabled={isLoading}
               onClick={() => handleQuickPrompt(item.query)}
               aria-label={`Lệnh nhanh ${item.key}: ${item.title}`}
-              className="group flex min-h-[48px] cursor-pointer flex-col justify-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#171c25] px-3 py-2 text-left transition-all duration-150 hover:border-teal-500/40 hover:bg-[#1c232e] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-400 active:scale-[0.985] disabled:pointer-events-none disabled:opacity-50"
+              className="group flex min-h-12 cursor-pointer flex-col justify-center gap-0.5 rounded-lg border border-input bg-secondary px-3 py-2 text-left transition-colors duration-150 hover:border-primary/60 hover:bg-accent active:scale-[0.985] disabled:pointer-events-none disabled:opacity-50"
             >
               <div className="flex w-full items-center justify-between gap-1">
-                <span className="flex items-center gap-1.5 text-xs font-medium text-slate-100">
+                <span className="flex items-center gap-1.5 text-[13px] font-medium text-foreground">
                   <Icon className={`h-3.5 w-3.5 shrink-0 ${item.iconColor}`} aria-hidden="true" />
                   <span className="truncate">{item.title}</span>
                 </span>
-                <kbd className="rounded border border-white/[0.08] bg-[#0b0e13] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[13px] leading-none text-muted-foreground">
                   {item.key}
                 </kbd>
               </div>
-              <span className="truncate text-[11px] text-slate-400">{item.subtitle}</span>
+              <span className="truncate text-[13px] text-muted-foreground">{item.subtitle}</span>
             </Button>
           );
         })}
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-1.5">
+      <form onSubmit={handleSubmit} className="space-y-2">
         <Field name="query" disabled={isSpeedLocked || isLoading}>
           <FieldLabel className="visually-hidden">Nhu cầu chặng dừng</FieldLabel>
           <div className="flex items-center gap-2">
@@ -146,11 +146,11 @@ export function QueryInputBar({
                     ? 'Dùng phím [1–4] khi chạy nhanh'
                     : 'Nhập nhu cầu (trạm sạc, cà phê...)'
                 }
-                className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#0b0e13] pr-8 pl-3 text-xs text-slate-100 placeholder-slate-500 transition-colors focus:border-teal-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-11 w-full rounded-lg border border-input bg-background pr-9 pl-3 text-[13px] text-foreground placeholder:text-muted-foreground transition-colors focus:border-ring focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
               />
               {!isSpeedLocked && (
                 <kbd
-                  className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border border-white/[0.08] bg-[#171c25] px-1.5 py-0.5 font-mono text-[10px] text-slate-400"
+                  className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border border-border bg-secondary px-1.5 py-0.5 font-mono text-[13px] leading-none text-muted-foreground"
                   title="Nhấn / để nhập"
                 >
                   /
@@ -161,7 +161,7 @@ export function QueryInputBar({
             <Button
               type="submit"
               disabled={isSpeedLocked || isLoading || !inputText.trim()}
-              className="inline-flex h-10 shrink-0 cursor-pointer items-center rounded-lg bg-teal-600 px-3 text-xs font-medium text-white transition-colors hover:bg-teal-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400 disabled:pointer-events-none disabled:opacity-40"
+              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition-colors hover:bg-teal-400 disabled:pointer-events-none disabled:opacity-45"
             >
               <Send className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
               <span>{isLoading ? 'Đang dò' : 'Tìm trạm'}</span>
@@ -171,11 +171,11 @@ export function QueryInputBar({
 
         {isSpeedLocked && (
           <div
-            className="flex items-center gap-1.5 text-[11px] text-amber-300"
+            className="flex items-center gap-1.5 text-[13px] text-amber-300"
             role="alert"
             aria-live="polite"
           >
-            <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+            <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
             <span>An toàn tốc độ cao: dùng phím nhanh [1–4].</span>
           </div>
         )}

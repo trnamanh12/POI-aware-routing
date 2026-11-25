@@ -124,5 +124,15 @@ describe('In-Route Cockpit UI & Agent Readiness', () => {
       expect(screen.getByText('Petrolimex Cổ Linh')).toBeTruthy();
       expect(screen.getByText('88.4 / 100')).toBeTruthy();
     });
+
+    const collapseResult = await agent.act({
+      steps: [
+        { ref: 'Thu gọn bảng điều khiển', action: 'press' },
+        { ref: 'Mở bảng điều khiển', action: 'press' },
+        { ref: 'Bảng lệnh nhanh (Ctrl+K)', action: 'press' },
+      ],
+    });
+    expect(collapseResult.ok, collapseResult.error?.message).toBe(true);
+    expect(screen.getByRole('heading', { name: 'Bảng lệnh điều hướng nhanh' })).toBeTruthy();
   });
 });
