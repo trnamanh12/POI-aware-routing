@@ -1,27 +1,61 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createAgent } from '@ui-sdk/react/agent';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { NavigationMap } from './NavigationMap';
 
 const leafletMocks = vi.hoisted(() => {
+  type MapHandler = (...args: unknown[]) => void;
+  const mapHandlers = new Map<string, Set<MapHandler>>();
+  const circleMarkerHandlers: Array<Map<string, Set<MapHandler>>> = [];
+
+  let currentZoom = 13;
+  let currentBounds = {
+    latMin: 20.98,
+    lonMin: 105.8,
+    latMax: 21.04,
+    lonMax: 105.96,
+  };
+
+  const bounds = {
+    pad: vi.fn(),
+    extend: vi.fn(),
+    contains: vi.fn(([lat, lng]: [number, number]) => {
+      return (
+        lat >= currentBounds.latMin &&
+        lat <= currentBounds.latMax &&
+        lng >= currentBounds.lonMin &&
+        lng <= currentBounds.lonMax
+      );
+    }),
+    toBBoxString: vi.fn(
+      () =>
+        `${currentBounds.lonMin},${currentBounds.latMin},${currentBounds.lonMax},${currentBounds.latMax}`
+    ),
+  };
+  bounds.pad.mockReturnValue(bounds);
+  bounds.extend.mockReturnValue(bounds);
+
   const mapInstance = {
     setView: vi.fn(),
-    on: vi.fn(),
+    on: vi.fn((event: string, handler: MapHandler) => {
+      let set = mapHandlers.get(event);
+      if (!set) {
+        set = new Set();
+        mapHandlers.set(event, set);
+      }
+      set.add(handler);
+      return mapInstance;
+    }),
     remove: vi.fn(),
     removeLayer: vi.fn(),
     fitBounds: vi.fn(),
     panTo: vi.fn(),
     invalidateSize: vi.fn(),
+    getZoom: vi.fn(() => currentZoom),
+    getBounds: vi.fn(() => bounds),
   };
   mapInstance.setView.mockReturnValue(mapInstance);
-
-  const bounds = {
-    pad: vi.fn(),
-    extend: vi.fn(),
-  };
-  bounds.pad.mockReturnValue(bounds);
-  bounds.extend.mockReturnValue(bounds);
 
   const tileLayerCalls: Array<{ url: string; options: Record<string, unknown> }> = [];
   const canvasInstance = { _isMockCanvas: true };
@@ -57,10 +91,30 @@ const leafletMocks = vi.hoisted(() => {
     const m = {
       addTo: vi.fn(),
       bindPopup: vi.fn(),
+      on: vi.fn(),
       setLatLng: vi.fn(),
     };
     m.addTo.mockReturnValue(m);
+    m.on.mockReturnValue(m);
     return m;
+  });
+  const circleMarker = vi.fn(() => {
+    const handlers = new Map<string, Set<MapHandler>>();
+    circleMarkerHandlers.push(handlers);
+    const cm = {
+      addTo: vi.fn(),
+      on: vi.fn((event: string, handler: MapHandler) => {
+        let set = handlers.get(event);
+        if (!set) {
+          set = new Set();
+          handlers.set(event, set);
+        }
+        set.add(handler);
+        return cm;
+      }),
+    };
+    cm.addTo.mockReturnValue(cm);
+    return cm;
   });
   const circle = vi.fn(() => {
     const c = {
@@ -71,23 +125,63 @@ const leafletMocks = vi.hoisted(() => {
     c.addTo.mockReturnValue(c);
     return c;
   });
+  const popupInstance = {
+    setLatLng: vi.fn(),
+    setContent: vi.fn(),
+    openOn: vi.fn(),
+  };
+  popupInstance.setLatLng.mockReturnValue(popupInstance);
+  popupInstance.setContent.mockReturnValue(popupInstance);
+  popupInstance.openOn.mockReturnValue(popupInstance);
+  const popup = vi.fn(() => popupInstance);
   const divIcon = vi.fn((opts: unknown) => opts);
   const controlZoom = vi.fn(() => ({ addTo: vi.fn() }));
+  const stopPropagation = vi.fn();
 
   return {
     mapInstance,
     bounds,
     tileLayerCalls,
     canvasInstance,
+    popupInstance,
+    mapHandlers,
+    circleMarkerHandlers,
+    setZoom: (zoom: number) => {
+      currentZoom = zoom;
+    },
+    setBounds: (next: typeof currentBounds) => {
+      currentBounds = next;
+    },
+    emitMapEvent: (event: string, payload?: unknown) => {
+      mapHandlers.get(event)?.forEach((handler) => handler(payload));
+    },
+    emitCircleMarkerClick: (index: number, payload?: unknown) => {
+      circleMarkerHandlers[index]?.get('click')?.forEach((handler) => handler(payload));
+    },
+    resetMockState: () => {
+      currentZoom = 13;
+      currentBounds = {
+        latMin: 20.98,
+        lonMin: 105.8,
+        latMax: 21.04,
+        lonMax: 105.96,
+      };
+      mapHandlers.clear();
+      circleMarkerHandlers.length = 0;
+      tileLayerCalls.length = 0;
+    },
     map,
     canvas,
     layerGroup,
     tileLayer,
     polyline,
     marker,
+    circleMarker,
     circle,
+    popup,
     divIcon,
     controlZoom,
+    stopPropagation,
   };
 });
 
@@ -99,8 +193,13 @@ vi.mock('leaflet', () => ({
     tileLayer: leafletMocks.tileLayer,
     polyline: leafletMocks.polyline,
     marker: leafletMocks.marker,
+    circleMarker: leafletMocks.circleMarker,
     circle: leafletMocks.circle,
+    popup: leafletMocks.popup,
     divIcon: leafletMocks.divIcon,
+    DomEvent: {
+      stopPropagation: leafletMocks.stopPropagation,
+    },
     control: {
       zoom: leafletMocks.controlZoom,
     },
@@ -132,10 +231,13 @@ const BASE_PROPS = {
 describe('NavigationMap tile layers and ui-sdk controls', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    leafletMocks.tileLayerCalls.length = 0;
+    leafletMocks.resetMockState();
     leafletMocks.mapInstance.setView.mockReturnValue(leafletMocks.mapInstance);
     leafletMocks.bounds.pad.mockReturnValue(leafletMocks.bounds);
     leafletMocks.bounds.extend.mockReturnValue(leafletMocks.bounds);
+    leafletMocks.popupInstance.setLatLng.mockReturnValue(leafletMocks.popupInstance);
+    leafletMocks.popupInstance.setContent.mockReturnValue(leafletMocks.popupInstance);
+    leafletMocks.popupInstance.openOn.mockReturnValue(leafletMocks.popupInstance);
   });
 
   test('configures OpenStreetMap (dark/light) and Esri World Imagery (satellite) without API-key-gated Carto tiles', async () => {
@@ -341,5 +443,141 @@ describe('NavigationMap tile layers and ui-sdk controls', () => {
         interactive: false,
       })
     );
+  });
+
+  test('renders background POIs on canvas only at zoom >= 13 within bounds and opens lazy popup on click', () => {
+    const pois = [
+      {
+        place_id: 'POI_IN_BOUNDS',
+        name: 'VinFast & Highlands <Gate>',
+        category: 'cafe',
+        brand: 'Highlands',
+        rating: 4.7,
+        access_entry: { latitude: 21.01, longitude: 105.85 },
+      },
+      {
+        place_id: 'POI_OUT_OF_BOUNDS',
+        name: 'Xa Ngoài Khung Nhìn',
+        category: 'fuel',
+        brand: 'Petrolimex',
+        rating: 4.2,
+        access_entry: { latitude: 21.25, longitude: 106.25 },
+      },
+    ];
+
+    leafletMocks.setZoom(12);
+    render(
+      <NavigationMap
+        {...BASE_PROPS}
+        pois={pois}
+        initialRoute={[]}
+        startCoord={null}
+        destCoord={null}
+        carPosition={null}
+      />
+    );
+
+    expect(leafletMocks.marker).not.toHaveBeenCalled();
+    expect(leafletMocks.circleMarker).not.toHaveBeenCalled();
+
+    act(() => {
+      leafletMocks.setZoom(14);
+      leafletMocks.emitMapEvent('zoomend');
+    });
+
+    expect(leafletMocks.marker).not.toHaveBeenCalled();
+    expect(leafletMocks.circleMarker).toHaveBeenCalledTimes(1);
+    expect(leafletMocks.circleMarker).toHaveBeenCalledWith(
+      [21.01, 105.85],
+      expect.objectContaining({ renderer: leafletMocks.canvasInstance })
+    );
+    expect(leafletMocks.popup).not.toHaveBeenCalled();
+
+    leafletMocks.emitCircleMarkerClick(0, { originalEvent: {} });
+    expect(leafletMocks.popup).toHaveBeenCalledTimes(1);
+    expect(leafletMocks.popupInstance.setLatLng).toHaveBeenCalledWith([21.01, 105.85]);
+    expect(leafletMocks.popupInstance.setContent).toHaveBeenCalledWith(
+      expect.stringContaining('VinFast &amp; Highlands &lt;Gate&gt;')
+    );
+    expect(leafletMocks.popupInstance.openOn).toHaveBeenCalledWith(leafletMocks.mapInstance);
+  });
+
+  test('renders selectedPoi rich DOM marker even below POI zoom threshold and suppresses popup while click-picking', () => {
+    const selectedPoi = {
+      place_id: 'POI_SELECTED',
+      name: 'Trạm Sạc VinFast Ocean Park',
+      rating: 4.9,
+      detour_seconds: 95,
+      access_entry: { latitude: 21.0, longitude: 105.91 },
+      access_exit: { latitude: 21.001, longitude: 105.911 },
+    };
+
+    leafletMocks.setZoom(11);
+    const { rerender } = render(
+      <NavigationMap
+        {...BASE_PROPS}
+        pois={[
+          {
+            place_id: 'POI_SELECTED',
+            name: 'Trạm Sạc VinFast Ocean Park',
+            category: 'ev_charging',
+            brand: 'VinFast',
+            rating: 4.9,
+            access_entry: { latitude: 21.0, longitude: 105.91 },
+          },
+          {
+            place_id: 'POI_BG',
+            name: 'Cà phê nền',
+            category: 'cafe',
+            rating: 4.1,
+            access_entry: { latitude: 21.01, longitude: 105.85 },
+          },
+        ]}
+        selectedPoi={selectedPoi}
+        initialRoute={[]}
+        startCoord={null}
+        destCoord={null}
+        carPosition={null}
+      />
+    );
+
+    expect(leafletMocks.marker).toHaveBeenCalledTimes(1);
+    expect(leafletMocks.circle).toHaveBeenCalledTimes(1);
+    expect(leafletMocks.circleMarker).not.toHaveBeenCalled();
+
+    act(() => {
+      leafletMocks.setZoom(14);
+      leafletMocks.emitMapEvent('zoomend');
+    });
+
+    // Background circleMarkers exclude selectedPoi
+    expect(leafletMocks.circleMarker).toHaveBeenCalledTimes(1);
+    expect(leafletMocks.circleMarker).toHaveBeenCalledWith(
+      [21.01, 105.85],
+      expect.any(Object)
+    );
+
+    rerender(
+      <NavigationMap
+        {...BASE_PROPS}
+        pois={[
+          {
+            place_id: 'POI_BG',
+            name: 'Cà phê nền',
+            category: 'cafe',
+            rating: 4.1,
+            access_entry: { latitude: 21.01, longitude: 105.85 },
+          },
+        ]}
+        selectedPoi={selectedPoi}
+        clickPickState="start"
+        initialRoute={[]}
+        startCoord={null}
+        destCoord={null}
+        carPosition={null}
+      />
+    );
+    leafletMocks.emitCircleMarkerClick(0, {});
+    expect(leafletMocks.popup).not.toHaveBeenCalled();
   });
 });

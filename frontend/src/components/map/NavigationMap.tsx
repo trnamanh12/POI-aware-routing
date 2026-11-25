@@ -5,7 +5,7 @@ import {
   SegmentedControlItem,
 } from '@ui-sdk/react/segmented-control';
 import { Toggle, ToggleIcon } from '@ui-sdk/react/toggle';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Crosshair, Map as MapIcon, Maximize2 } from 'lucide-react';
@@ -23,6 +23,8 @@ type MapStyle = 'dark' | 'light' | 'satellite';
 
 const MAP_MAX_ZOOM = 20;
 const SHOW_NETWORK_OVERLAY_DEFAULT = false;
+const POI_MIN_ZOOM = 13;
+const MAX_VISIBLE_BACKGROUND_POIS = 500;
 const CUSTOM_DARK_TILE_URL = import.meta.env.VITE_DARK_TILE_URL?.trim() || '';
 
 interface TileLayerSpec {
@@ -95,10 +97,14 @@ interface NavigationMapProps {
   onMapClickPick: (lat: number, lng: number) => void;
 }
 
-const POI_STYLE_MAP: Record<
-  string,
-  { label: string; color: string; border: string; svg: string }
-> = {
+interface PoiStyle {
+  label: string;
+  color: string;
+  border: string;
+  svg: string;
+}
+
+const POI_STYLE_MAP: Record<string, PoiStyle> = {
   ev_charging: {
     label: 'Trạm sạc EV',
     color: '#0d9488',
@@ -123,7 +129,54 @@ const POI_STYLE_MAP: Record<
     border: '#6ee7b7',
     svg: '<svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2 2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg>',
   },
+  atm: {
+    label: 'ATM / Ngân hàng',
+    color: '#0369a1',
+    border: '#7dd3fc',
+    svg: '<svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>',
+  },
+  convenience: {
+    label: 'Cửa hàng tiện lợi',
+    color: '#7c3aed',
+    border: '#c4b5fd',
+    svg: '<svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
+  },
+  parking: {
+    label: 'Bãi đỗ xe',
+    color: '#475569',
+    border: '#cbd5e1',
+    svg: '<svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/></svg>',
+  },
+  rest_area: {
+    label: 'Trạm dừng nghỉ',
+    color: '#0f766e',
+    border: '#99f6e4',
+    svg: '<svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22v-7"/><path d="M5 12h14"/><path d="M7 12V7a5 5 0 0 1 10 0v5"/></svg>',
+  },
 };
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function buildPoiPopupHtml(
+  name: string,
+  categoryLabel: string,
+  rating: number,
+  brand: string | null | undefined,
+  accessEntry: Coordinate
+): string {
+  return `<div class="p-1">
+    <div class="text-slate-100 text-xs font-semibold">${escapeHtml(name)}</div>
+    <div class="text-[11px] text-slate-300 mt-1">${escapeHtml(categoryLabel)} · ${rating.toFixed(1)}/5.0 · ${escapeHtml(brand || 'Dịch vụ')}</div>
+    <div class="text-[10px] font-mono text-slate-400 mt-0.5">Access Gate: ${accessEntry.latitude.toFixed(4)}, ${accessEntry.longitude.toFixed(4)}</div>
+  </div>`;
+}
 
 const NETWORK_EDGE_STYLES: Record<MapStyle, { color: string; opacity: number }> = {
   dark: { color: '#334155', opacity: 0.55 },
@@ -173,6 +226,7 @@ export function NavigationMap({
   const networkLayerRef = useRef<L.LayerGroup | null>(null);
   const vectorRendererRef = useRef<L.Canvas | null>(null);
   const poiLayerRef = useRef<L.LayerGroup | null>(null);
+  const poiPopupRef = useRef<L.Popup | null>(null);
   const startMarkerRef = useRef<L.Marker | null>(null);
   const destMarkerRef = useRef<L.Marker | null>(null);
   const snapConnectorLayerRef = useRef<L.LayerGroup | null>(null);
@@ -181,10 +235,96 @@ export function NavigationMap({
   const leg2RouteRef = useRef<L.Polyline | null>(null);
   const carMarkerRef = useRef<L.Marker | null>(null);
   const kinematicCircleRef = useRef<L.Circle | null>(null);
+  const selectedPoiMarkerRef = useRef<L.Marker | null>(null);
   const geofenceCircleRef = useRef<L.Circle | null>(null);
 
   const clickPickStateRef = useRef<ClickPickState>(clickPickState);
   const onMapClickPickRef = useRef(onMapClickPick);
+  const poisRef = useRef<POI[]>(pois);
+  const selectedPoiRef = useRef<SelectedPOI | null>(selectedPoi);
+  const lastPoiRenderKeyRef = useRef<string>('');
+
+  const syncVisiblePois = useCallback(() => {
+    const map = mapRef.current;
+    const layer = poiLayerRef.current;
+    if (!map || !layer) return;
+
+    const zoom = typeof map.getZoom === 'function' ? map.getZoom() : POI_MIN_ZOOM;
+    const activePois = poisRef.current;
+    if (zoom < POI_MIN_ZOOM || activePois.length === 0) {
+      if (lastPoiRenderKeyRef.current !== 'empty') {
+        layer.clearLayers();
+        lastPoiRenderKeyRef.current = 'empty';
+      }
+      return;
+    }
+
+    const rawBounds = typeof map.getBounds === 'function' ? map.getBounds() : null;
+    const paddedBounds =
+      rawBounds && typeof rawBounds.pad === 'function' ? rawBounds.pad(0.15) : rawBounds;
+    const selectedId = selectedPoiRef.current?.place_id ?? '';
+    const bboxKey =
+      paddedBounds && typeof paddedBounds.toBBoxString === 'function'
+        ? paddedBounds.toBBoxString()
+        : null;
+    const renderKey = bboxKey ? `${zoom}|${selectedId}|${activePois.length}|${bboxKey}` : null;
+
+    if (renderKey !== null && lastPoiRenderKeyRef.current === renderKey) return;
+    lastPoiRenderKeyRef.current = renderKey ?? '';
+    layer.clearLayers();
+
+    const canvasRenderer = vectorRendererRef.current;
+    const radius = zoom >= 16 ? 6 : 5;
+    let renderedCount = 0;
+
+    for (const poi of activePois) {
+      if (poi.place_id === selectedId) continue;
+      const lat = poi.access_entry.latitude;
+      const lng = poi.access_entry.longitude;
+      if (
+        paddedBounds &&
+        typeof paddedBounds.contains === 'function' &&
+        !paddedBounds.contains([lat, lng])
+      ) {
+        continue;
+      }
+
+      const style = POI_STYLE_MAP[poi.category] ?? POI_STYLE_MAP.fuel;
+      const marker = L.circleMarker([lat, lng], {
+        radius,
+        fillColor: style.color,
+        color: style.border,
+        weight: 1.5,
+        opacity: 0.95,
+        fillOpacity: 0.9,
+        ...(canvasRenderer ? { renderer: canvasRenderer } : {}),
+      }).addTo(layer);
+
+      marker.on('click', (e: L.LeafletMouseEvent) => {
+        if (clickPickStateRef.current) return;
+        if (L.DomEvent && typeof L.DomEvent.stopPropagation === 'function') {
+          L.DomEvent.stopPropagation(e);
+        }
+        if (!poiPopupRef.current) {
+          poiPopupRef.current = L.popup();
+        }
+        poiPopupRef.current
+          .setLatLng([lat, lng])
+          .setContent(
+            buildPoiPopupHtml(poi.name, style.label, poi.rating, poi.brand, poi.access_entry)
+          )
+          .openOn(map);
+      });
+
+      renderedCount += 1;
+      if (renderedCount >= MAX_VISIBLE_BACKGROUND_POIS) break;
+    }
+  }, []);
+
+  const syncVisiblePoisRef = useRef(syncVisiblePois);
+  useEffect(() => {
+    syncVisiblePoisRef.current = syncVisiblePois;
+  }, [syncVisiblePois]);
 
   useEffect(() => {
     clickPickStateRef.current = clickPickState;
@@ -215,6 +355,11 @@ export function NavigationMap({
       if (!clickPickStateRef.current) return;
       onMapClickPickRef.current(e.latlng.lat, e.latlng.lng);
     });
+    const handleViewportChange = () => {
+      syncVisiblePoisRef.current();
+    };
+    map.on('moveend', handleViewportChange);
+    map.on('zoomend', handleViewportChange);
 
     mapRef.current = map;
 
@@ -225,6 +370,8 @@ export function NavigationMap({
 
     return () => {
       ro.disconnect();
+      poiPopupRef.current = null;
+      vectorRendererRef.current = null;
       map.remove();
       mapRef.current = null;
     };
@@ -269,36 +416,11 @@ export function NavigationMap({
   }, [edges, mapStyle, showNetworkOverlay]);
 
   useEffect(() => {
-    const layer = poiLayerRef.current;
-    if (!layer) return;
-    layer.clearLayers();
-
-    pois.forEach((poi) => {
-      const style = POI_STYLE_MAP[poi.category] ?? POI_STYLE_MAP.fuel;
-      const icon = L.divIcon({
-        className: '',
-        html: `<div class="relative cursor-pointer">
-          <div style="background:${style.color};border-color:${style.border};" class="w-7 h-7 rounded-full border-2 shadow-lg flex items-center justify-center text-white transition-transform hover:scale-110">
-            ${style.svg}
-          </div>
-        </div>`,
-        iconSize: [28, 28],
-        iconAnchor: [14, 14],
-      });
-
-      const marker = L.marker([poi.access_entry.latitude, poi.access_entry.longitude], {
-        icon,
-      }).addTo(layer);
-
-      marker.bindPopup(
-        `<div class="p-1">
-          <div class="text-slate-100 text-xs font-semibold">${poi.name}</div>
-          <div class="text-[11px] text-slate-300 mt-1">${style.label} · ${poi.rating.toFixed(1)}/5.0 · ${poi.brand || 'Dịch vụ'}</div>
-          <div class="text-[10px] font-mono text-slate-400 mt-0.5">Access Gate: ${poi.access_entry.latitude.toFixed(4)}, ${poi.access_entry.longitude.toFixed(4)}</div>
-        </div>`
-      );
-    });
-  }, [pois]);
+    poisRef.current = pois;
+    selectedPoiRef.current = selectedPoi;
+    lastPoiRenderKeyRef.current = '';
+    syncVisiblePois();
+  }, [pois, selectedPoi, syncVisiblePois]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -489,23 +611,69 @@ export function NavigationMap({
     const map = mapRef.current;
     if (!map) return;
 
+    if (selectedPoiMarkerRef.current) {
+      map.removeLayer(selectedPoiMarkerRef.current);
+      selectedPoiMarkerRef.current = null;
+    }
     if (geofenceCircleRef.current) {
       map.removeLayer(geofenceCircleRef.current);
       geofenceCircleRef.current = null;
     }
 
     if (selectedPoi) {
-      geofenceCircleRef.current = L.circle(
-        [selectedPoi.access_entry.latitude, selectedPoi.access_entry.longitude],
-        {
-          radius: 40,
-          color: '#10b981',
-          fillColor: '#10b981',
-          fillOpacity: 0.22,
-          weight: 2,
-          className: 'pulse-geofence',
+      const lat = selectedPoi.access_entry.latitude;
+      const lng = selectedPoi.access_entry.longitude;
+      geofenceCircleRef.current = L.circle([lat, lng], {
+        radius: 40,
+        color: '#10b981',
+        fillColor: '#10b981',
+        fillOpacity: 0.22,
+        weight: 2,
+        className: 'pulse-geofence',
+      }).addTo(map);
+
+      const matchedPoi = poisRef.current.find((p) => p.place_id === selectedPoi.place_id);
+      const style =
+        (matchedPoi ? POI_STYLE_MAP[matchedPoi.category] : undefined) ?? POI_STYLE_MAP.ev_charging;
+      const icon = L.divIcon({
+        className: '',
+        html: `<div class="relative cursor-pointer">
+          <div style="background:${style.color};border-color:${style.border};" class="w-8 h-8 rounded-full border-2 shadow-xl flex items-center justify-center text-white ring-2 ring-emerald-400/70">
+            ${style.svg}
+          </div>
+        </div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16],
+      });
+
+      const marker = L.marker([lat, lng], {
+        icon,
+        zIndexOffset: 1500,
+      }).addTo(map);
+
+      marker.on('click', (e: L.LeafletMouseEvent) => {
+        if (clickPickStateRef.current) return;
+        if (L.DomEvent && typeof L.DomEvent.stopPropagation === 'function') {
+          L.DomEvent.stopPropagation(e);
         }
-      ).addTo(map);
+        if (!poiPopupRef.current) {
+          poiPopupRef.current = L.popup();
+        }
+        poiPopupRef.current
+          .setLatLng([lat, lng])
+          .setContent(
+            buildPoiPopupHtml(
+              selectedPoi.name,
+              matchedPoi ? style.label : 'Trạm dừng đã chọn',
+              selectedPoi.rating,
+              matchedPoi?.brand,
+              selectedPoi.access_entry
+            )
+          )
+          .openOn(map);
+      });
+
+      selectedPoiMarkerRef.current = marker;
     }
   }, [selectedPoi]);
 
