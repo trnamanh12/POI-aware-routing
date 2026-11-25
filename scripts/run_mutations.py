@@ -148,6 +148,48 @@ SLICE_MUTANTS: Dict[str, List[Dict[str, str]]] = {
             "replace": "return h >= self.open_hour and h <= self.close_hour"
         }
     ],
+    "slice4_trip_state_machine": [
+        {
+            "id": "MUT-S4-01-DISABLE-STALE-GUARD",
+            "name": "Process out-of-order stale telemetry ticks",
+            "description": "Disables timestamp < last_telemetry.timestamp guard in services/state_machine.py",
+            "target_file": "services/state_machine.py",
+            "find": "if session.last_telemetry is not None and telemetry.timestamp < session.last_telemetry.timestamp:\n            return TransitionResult(state=session.state)",
+            "replace": "if False and session.last_telemetry is not None and telemetry.timestamp < session.last_telemetry.timestamp:\n            return TransitionResult(state=session.state)"
+        },
+        {
+            "id": "MUT-S4-02-SKIP-ROLLBACK-ON-INV1",
+            "name": "Skip atomic rollback when destination integrity fails",
+            "description": "Removes session.state = prev_state rollback in accept_waypoint",
+            "target_file": "services/state_machine.py",
+            "find": "if not session.verify_destination_integrity():\n            session.state = prev_state",
+            "replace": "if not session.verify_destination_integrity():\n            session.state = session.state"
+        },
+        {
+            "id": "MUT-S4-03-IGNORE-SPEED-ON-ARRIVAL",
+            "name": "Trigger arrival even at highway speed",
+            "description": "Removes telemetry.speed_mps < 0.5 check on waypoint arrival",
+            "target_file": "services/state_machine.py",
+            "find": "if dist_to_poi <= 30.0 and telemetry.speed_mps < 0.5:",
+            "replace": "if dist_to_poi <= 30.0:"
+        },
+        {
+            "id": "MUT-S4-04-BREAK-EGRESS-HYSTERESIS",
+            "name": "Trigger auto-resume prematurely inside 50m geofence",
+            "description": "Changes dist_to_poi > 50.0 to dist_to_poi > 5.0",
+            "target_file": "services/state_machine.py",
+            "find": "if resume_signal or dist_to_poi > 50.0:",
+            "replace": "if resume_signal or dist_to_poi > 5.0:"
+        },
+        {
+            "id": "MUT-S4-05-DISABLE-TERMINAL-SINK",
+            "name": "Process telemetry ticks after TRIP_COMPLETED",
+            "description": "Disables TRIP_COMPLETED sink guard in process_telemetry",
+            "target_file": "services/state_machine.py",
+            "find": "# Terminal sink guard (Spec §4.1.3)\n        if session.state == TripState.TRIP_COMPLETED:",
+            "replace": "# Terminal sink guard (Spec §4.1.3)\n        if False and session.state == TripState.TRIP_COMPLETED:"
+        }
+    ],
 }
 
 

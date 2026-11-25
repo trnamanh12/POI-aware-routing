@@ -152,3 +152,48 @@ def test_holdout_brand_affinity_tips_balanced_context():
     ranked = MultiCriteriaRanker.rank_candidates([ev1, ev2])
     assert ranked[0].poi.place_id == "VF"
     assert ev2.utility_score - ev1.utility_score == pytest.approx(20.0, abs=0.01)
+
+
+def test_holdout_cancel_waypoint_retains_terminal_destination():
+    """
+    Holdout Scenario H-04: Driver accepts a stop, begins Leg 1, then cancels mid-route.
+    State machine MUST transition back to NAVIGATING_DIRECT and preserve terminal destination.
+    """
+    from models.graph import GraphNode, DirectedEdge
+    from models.destination import Destination
+    from models.poi import POI, POICategory
+    from models.route import NavigationPlan, RouteLeg, RouteTarget, LegType
+    from models.session import TripState, TransitionEvent
+    from services.routing_engine import EdgeExpandedRouter
+    from services.state_machine import TripStateMachine
+
+    router = EdgeExpandedRouter()
+    c_s = Coordinate(latitude=21.0, longitude=105.80)
+    c_w = Coordinate(latitude=21.0, longitude=105.81)
+    c_d = Coordinate(latitude=21.0, longitude=105.82)
+    router.add_node(GraphNode(node_id="S", coordinate=c_s))
+    router.add_node(GraphNode(node_id="W", coordinate=c_w))
+    router.add_node(GraphNode(node_id="D", coordinate=c_d))
+    router.add_edge(DirectedEdge(edge_id="SW", from_node="S", to_node="W", distance_m=1000.0, travel_time_sec=60.0, bearing_deg=90.0))
+    router.add_edge(DirectedEdge(edge_id="WD", from_node="W", to_node="D", distance_m=1000.0, travel_time_sec=60.0, bearing_deg=90.0))
+    router.build_expanded_graph()
+
+    dest = Destination(place_id="D", name="Holdout Destination", access_coordinate=c_d, access_node_id="D")
+    wp = POI(place_id="WP", name="Holdout Stop", category=POICategory.CAFE, rating=4.5, polygon_centroid=c_w, access_entry=c_w, access_exit=c_w)
+    plan = NavigationPlan(
+        total_duration_sec=120.0, total_distance_meters=2000.0,
+        legs=[
+            RouteLeg(leg_index=0, type=LegType.LEG_TO_WAYPOINT, origin=c_s, target=RouteTarget(name="Holdout Stop", latitude=c_w.latitude, longitude=c_w.longitude), duration_sec=60.0, distance_meters=1000.0, geometry_polyline=""),
+            RouteLeg(leg_index=1, type=LegType.LEG_TO_FINAL_DESTINATION, origin=c_w, target=RouteTarget(name="Holdout Destination", latitude=c_d.latitude, longitude=c_d.longitude), duration_sec=60.0, distance_meters=1000.0, geometry_polyline=""),
+        ],
+    )
+    sm = TripStateMachine(router)
+    sm.get_or_create_session("H_CANCEL", destination=dest)
+    sm.accept_waypoint("H_CANCEL", waypoint=wp, active_plan=plan, diversion_coord=c_s)
+    sm.process_telemetry("H_CANCEL", VehicleTelemetry(latitude=c_s.latitude, longitude=c_s.longitude, speed_mps=12.0, heading_deg=90.0, timestamp=500.0))
+
+    cancel_res = sm.cancel_waypoint("H_CANCEL")
+    assert cancel_res.state == TripState.NAVIGATING_DIRECT
+    assert cancel_res.transition_event == TransitionEvent.WAYPOINT_CANCELLED
+    assert sm.sessions["H_CANCEL"].active_waypoint is None
+    assert sm.sessions["H_CANCEL"].verify_destination_integrity() is True
