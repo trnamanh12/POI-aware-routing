@@ -13,13 +13,15 @@ from services.routing_engine import EdgeExpandedRouter
 
 logger = logging.getLogger(__name__)
 
-# Default Hanoi - Gia Lam - Ocean Park Corridor Bounding Box
+# Default Greater Hanoi Bounding Box (Inner Hanoi, Long Bien, Gia Lam, Ocean Park, Ecopark)
 DEFAULT_HANOI_BBOX = {
-    "lat_min": 20.95,
-    "lon_min": 105.80,
-    "lat_max": 21.08,
-    "lon_max": 105.98,
+    "lat_min": 20.92,
+    "lon_min": 105.72,
+    "lat_max": 21.12,
+    "lon_max": 106.02,
 }
+
+CACHE_SCHEMA_VERSION = 2
 
 
 class PBFCorridorHandler:
@@ -74,6 +76,65 @@ class OSMPBFLoader:
     }
 
     @classmethod
+    def get_default_bbox(cls) -> Dict[str, float]:
+        """
+        Resolves the active OSM extraction bounding box from OSM_CORRIDOR_BBOX
+        ('lat_min,lon_min,lat_max,lon_max') or falls back to DEFAULT_HANOI_BBOX.
+        """
+        raw_env = os.environ.get("OSM_CORRIDOR_BBOX", "").strip()
+        if not raw_env:
+            return dict(DEFAULT_HANOI_BBOX)
+
+        parts = [p.strip() for p in raw_env.split(",")]
+        if len(parts) != 4:
+            raise ValueError(
+                f"Invalid OSM_CORRIDOR_BBOX '{raw_env}': expected 'lat_min,lon_min,lat_max,lon_max'."
+            )
+        lat_min, lon_min, lat_max, lon_max = (float(p) for p in parts)
+        if lat_min >= lat_max or lon_min >= lon_max:
+            raise ValueError(
+                f"Invalid OSM_CORRIDOR_BBOX '{raw_env}': min bounds must be strictly less than max bounds."
+            )
+        return {
+            "lat_min": lat_min,
+            "lon_min": lon_min,
+            "lat_max": lat_max,
+            "lon_max": lon_max,
+        }
+
+    @classmethod
+    def _is_cache_valid(
+        cls,
+        cached_data: Dict[str, Any],
+        target_bbox: Dict[str, float],
+        pbf_path: str,
+    ) -> Tuple[bool, str]:
+        meta = cached_data.get("metadata")
+        if not isinstance(meta, dict):
+            return False, "missing cache metadata"
+        if meta.get("schema_version") != CACHE_SCHEMA_VERSION:
+            return False, f"schema_version mismatch ({meta.get('schema_version')} != {CACHE_SCHEMA_VERSION})"
+
+        cached_bbox = meta.get("bbox")
+        if not isinstance(cached_bbox, dict):
+            return False, "missing metadata.bbox"
+        for key in ("lat_min", "lon_min", "lat_max", "lon_max"):
+            if key not in cached_bbox:
+                return False, f"missing metadata.bbox.{key}"
+            if abs(float(cached_bbox[key]) - float(target_bbox[key])) > 1e-6:
+                return False, f"bbox mismatch on {key} ({cached_bbox[key]} != {target_bbox[key]})"
+
+        if meta.get("drivable_highways") != sorted(cls.DRIVABLE_HIGHWAYS):
+            return False, "drivable_highways filter changed"
+
+        if os.path.exists(pbf_path):
+            pbf_size = os.path.getsize(pbf_path)
+            if meta.get("source_pbf_size") != pbf_size:
+                return False, f"source PBF size changed ({meta.get('source_pbf_size')} != {pbf_size})"
+
+        return True, "ok"
+
+    @classmethod
     def load_corridor(
         cls,
         pbf_path: str = "data/vietnam-261108.osm.pbf",
@@ -82,18 +143,28 @@ class OSMPBFLoader:
         force_rebuild: bool = False
     ) -> Tuple[EdgeExpandedRouter, List[POI], Destination]:
         """
-        Loads corridor from cached JSON if available, or extracts directly from OSM PBF.
+        Loads corridor from bbox-validated cached JSON if current, or extracts atomically from OSM PBF.
+        Fails loudly if cache is stale/corrupt and source PBF is unavailable.
         """
+        target_bbox = {k: round(float(v), 6) for k, v in (bbox or cls.get_default_bbox()).items()}
+
         if not force_rebuild and os.path.exists(cache_json_path):
-            logger.info(f"Loading cached real corridor from {cache_json_path}")
-            from services.osm_importer import OSMImporter
-            return OSMImporter.load_from_json_file(cache_json_path)
+            with open(cache_json_path, "r", encoding="utf-8") as f:
+                cached_data = json.load(f)
+            valid, reason = cls._is_cache_valid(cached_data, target_bbox, pbf_path)
+            if valid:
+                logger.info(f"Loading validated real OSM corridor from {cache_json_path}")
+                from services.osm_importer import OSMImporter
+                return OSMImporter.parse_osm_data(cached_data)
+
+            logger.warning(f"Cached OSM JSON {cache_json_path} invalidated ({reason}); rebuilding from PBF.")
 
         if not os.path.exists(pbf_path):
-            raise FileNotFoundError(f"OSM PBF file not found at: {pbf_path}")
+            raise FileNotFoundError(
+                f"OSM PBF file not found at '{pbf_path}' and no valid cache matched bbox {target_bbox}."
+            )
 
-        bbox = bbox or DEFAULT_HANOI_BBOX
-        logger.info(f"Extracting real geographic corridor from {pbf_path} for bbox: {bbox}")
+        logger.info(f"Extracting real geographic corridor from {pbf_path} for bbox: {target_bbox}")
 
         try:
             import osmium
@@ -148,7 +219,7 @@ class OSMPBFLoader:
                         "nodes": coords
                     })
 
-        handler = _ExtractHandler(bbox)
+        handler = _ExtractHandler(target_bbox)
         handler.apply_file(pbf_path, locations=True, idx="flex_mem")
 
         # Convert extracted elements into standardized OSM JSON format
@@ -187,13 +258,28 @@ class OSMPBFLoader:
         osm_export = {
             "version": 0.6,
             "generator": f"OSMPBFLoader from {pbf_path}",
+            "metadata": {
+                "schema_version": CACHE_SCHEMA_VERSION,
+                "bbox": target_bbox,
+                "drivable_highways": sorted(cls.DRIVABLE_HIGHWAYS),
+                "source_pbf_size": os.path.getsize(pbf_path),
+            },
             "elements": elements
         }
 
-        # Save to cache JSON
-        os.makedirs(os.path.dirname(os.path.abspath(cache_json_path)), exist_ok=True)
-        with open(cache_json_path, "w", encoding="utf-8") as f:
-            json.dump(osm_export, f)
+        # Crash-safe atomic write to cache JSON
+        abs_cache = os.path.abspath(cache_json_path)
+        os.makedirs(os.path.dirname(abs_cache), exist_ok=True)
+        tmp_cache_path = f"{abs_cache}.{os.getpid()}.tmp"
+        try:
+            with open(tmp_cache_path, "w", encoding="utf-8") as f:
+                json.dump(osm_export, f)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp_cache_path, abs_cache)
+        finally:
+            if os.path.exists(tmp_cache_path):
+                os.remove(tmp_cache_path)
         logger.info(f"Saved {len(elements)} elements to {cache_json_path}")
 
         from services.osm_importer import OSMImporter
