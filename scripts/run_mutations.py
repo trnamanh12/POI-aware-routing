@@ -62,12 +62,64 @@ SLICE1_MUTANTS = [
 ]
 
 
+SLICE_MUTANTS: Dict[str, List[Dict[str, str]]] = {
+    "slice1_kinematic_corridor": SLICE1_MUTANTS,
+    "slice2_routing_engine": [
+        {
+            "id": "MUT-S2-01-PHYSICAL-DIVIDER-LEFT-TURN",
+            "name": "Allow left turn across physical median divider",
+            "description": "Disables physical divider barrier check on left turns in models/graph.py",
+            "target_file": "models/graph.py",
+            "find": "if -120.0 <= delta < -30.0:\n            if has_physical_divider:",
+            "replace": "if -120.0 <= delta < -30.0:\n            if False and has_physical_divider:"
+        },
+        {
+            "id": "MUT-S2-02-EXPLICIT-TURN-RESTRICTION",
+            "name": "Ignore explicit turn_restrictions in build_expanded_graph",
+            "description": "Bypass turn_restrictions check in services/routing_engine.py",
+            "target_file": "services/routing_engine.py",
+            "find": "if (e_in_id, e_out_id) in self.turn_restrictions:\n                    continue",
+            "replace": "if False and (e_in_id, e_out_id) in self.turn_restrictions:\n                    continue"
+        },
+        {
+            "id": "MUT-S2-03-OPPOSING-HEADING-SNAP",
+            "name": "Disable heading alignment penalty in find_nearest_edge",
+            "description": "Sets heading_penalty to 0.0 when angular_diff > 90.0",
+            "target_file": "services/routing_engine.py",
+            "find": "if angular_diff > 90.0:\n                    heading_penalty = 5000.0",
+            "replace": "if angular_diff > 90.0:\n                    heading_penalty = 0.0"
+        },
+        {
+            "id": "MUT-S2-04-DETOUR-CLAMP-REMOVED",
+            "name": "Allow negative detour_time_sec when two-leg is faster than baseline",
+            "description": "Removes max(0.0, ...) clamping on detour_time_sec",
+            "target_file": "services/routing_engine.py",
+            "find": "detour_time_sec = max(0.0, total_two_leg_time - baseline_time_sec)",
+            "replace": "detour_time_sec = total_two_leg_time - baseline_time_sec"
+        },
+        {
+            "id": "MUT-S2-05-WRONG-ACCESS-SNAP",
+            "name": "Snap Leg 1 to polygon_centroid instead of access_entry",
+            "description": "Uses poi.polygon_centroid in compute_two_leg_detour",
+            "target_file": "services/routing_engine.py",
+            "find": "poi_entry_node = self.find_nearest_node(poi.access_entry)",
+            "replace": "poi_entry_node = self.find_nearest_node(poi.polygon_centroid)"
+        }
+    ],
+}
+
+
 def run_mutation_pass(slice_id: str, contract_test_file: str) -> Dict[str, Any]:
     test_path = ROOT_DIR / contract_test_file
     if not test_path.exists():
         raise FileNotFoundError(f"Contract test file {contract_test_file} does not exist.")
 
-    mutants = SLICE1_MUTANTS if "slice1" in slice_id or "kinematic" in slice_id else []
+    mutants = SLICE_MUTANTS.get(slice_id, [])
+    if not mutants:
+        for key, val in SLICE_MUTANTS.items():
+            if key in slice_id:
+                mutants = val
+                break
     if not mutants:
         return {
             "slice_id": slice_id,
