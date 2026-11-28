@@ -2,6 +2,9 @@
 
 > **Note for Agents & Engineers:** This document defines the binding operational rules, coding constraints, and quality gates for modifying this codebase. For the theoretical rationale, psychological mental models, and evolutionary methodology, refer to [guide.md](guide.md).
 
+Only use caveman mode when implementing, writing, or editing code.
+Do NOT use caveman mode when planning, explaining, or answering questions.
+
 ---
 
 ## Mission
