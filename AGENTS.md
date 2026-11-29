@@ -141,6 +141,6 @@ When engineering uncertainty arises:
 
 ---
 
-## 10. Improve the harness
+## 8. Improve the harness
 
 When an agent or engineer repeatedly makes the same mistake, fix the **source of ambiguity**: refine contracts, add an assertion, add a regression test, or add a concise directive to this file. Keep this root file sharp, enforceable, and actionable.
