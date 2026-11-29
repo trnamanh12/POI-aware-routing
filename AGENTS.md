@@ -24,6 +24,7 @@ Treat the repository as the primary source of project context: its structure, in
 5. **Postmortem-first for complex patterns:** Before introducing a non-trivial architectural pattern or distributed dependency, understand its documented production failure modes and trade-offs.
 6. **No speculative complexity:** Before adding complexity for a hypothetical, near-impossible concurrency or security edge case, explain it clearly to the user first: the exact failure it prevents, its likelihood, and the code cost. Only proceed with user approval.
 
+
 ---
 
 ## 2. Architectural boundaries & Directory layout
