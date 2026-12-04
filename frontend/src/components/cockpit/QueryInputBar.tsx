@@ -102,7 +102,7 @@ export function QueryInputBar({
           <span>Trợ lý dẫn đường</span>
         </h2>
         <span className="text-[13px] text-muted-foreground">
-          {isSpeedLocked ? 'Khóa gõ (>80 km/h)' : 'Phím [1–4], [/]'}
+          {isSpeedLocked ? 'Khóa gõ (>8 km/h)' : 'Phím [1–4], [/]'}
         </span>
       </div>
 
