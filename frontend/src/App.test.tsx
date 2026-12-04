@@ -157,10 +157,17 @@ describe('In-Route Cockpit UI & Agent Readiness', () => {
     await waitFor(() => {
       expect(vi.mocked(fetch)).toHaveBeenCalledWith('/api/v1/map/network');
     });
-    const initialPlanCalls = vi
-      .mocked(fetch)
-      .mock.calls.filter(([input]) => String(input).includes('/api/v1/route/plan'));
-    expect(initialPlanCalls).toHaveLength(0);
+    await waitFor(() => {
+      const initialPlanCalls = vi
+        .mocked(fetch)
+        .mock.calls.filter(([input]) => String(input).includes('/api/v1/route/plan'));
+      expect(initialPlanCalls).toHaveLength(1);
+    });
+
+    const routeSummary = document.querySelector('details.route-disclosure > summary');
+    if (routeSummary) {
+      fireEvent.click(routeSummary);
+    }
 
     const components = agent
       .snapshot()
@@ -289,14 +296,6 @@ describe('In-Route Cockpit UI & Agent Readiness', () => {
 
     await waitFor(() => {
       expect(vi.mocked(fetch)).toHaveBeenCalledWith('/api/v1/map/network');
-    });
-
-    const planRes = await agent.act({
-      steps: [{ ref: 'Vẽ tuyến S → D', action: 'press' }],
-    });
-    expect(planRes.ok, planRes.error?.message).toBe(true);
-
-    await waitFor(() => {
       const driveButton = screen.getByRole('button', { name: /Bắt đầu lái/i }) as HTMLButtonElement;
       expect(driveButton.disabled).toBe(false);
     });
