@@ -416,6 +416,7 @@ describe('NavigationMap tile layers and ui-sdk controls', () => {
 
     expect(leafletMocks.polyline).not.toHaveBeenCalled();
 
+    await user.click(screen.getByRole('button', { name: /Chú giải/i }));
     const networkToggle = screen.getByRole('button', { name: 'Lưới đường OSM' });
     expect(networkToggle.getAttribute('aria-pressed')).toBe('false');
     await user.click(networkToggle);

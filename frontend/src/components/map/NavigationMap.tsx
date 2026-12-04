@@ -13,6 +13,7 @@ import { computeKinematicDMin, getHaversineDist, type LatLngTuple } from '@/lib/
 import type {
   ClickPickState,
   Coordinate,
+  CoverageBBox,
   MapEdge,
   NamedCoordinate,
   POI,
@@ -97,6 +98,8 @@ interface NavigationMapProps {
   progressPct: number;
   selectedPoi: SelectedPOI | null;
   clickPickState: ClickPickState;
+  coverageBbox?: CoverageBBox | null;
+  showCoverageBbox?: boolean;
   leftPanelOpen?: boolean;
   rightPanelOpen?: boolean;
   mapControllerRef?: RefObject<NavigationMapHandle | null>;
@@ -230,6 +233,8 @@ export function NavigationMap({
   speedMps,
   selectedPoi,
   clickPickState,
+  coverageBbox = null,
+  showCoverageBbox = false,
   leftPanelOpen = false,
   rightPanelOpen = false,
   mapControllerRef,
@@ -243,9 +248,7 @@ export function NavigationMap({
   const [showNetworkOverlay, setShowNetworkOverlay] = useState<boolean>(
     SHOW_NETWORK_OVERLAY_DEFAULT
   );
-  const [legendOpen, setLegendOpen] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 640 : true
-  );
+  const [legendOpen, setLegendOpen] = useState<boolean>(false);
 
   const tileLayerGroupRef = useRef<L.LayerGroup | null>(null);
   const networkLayerRef = useRef<L.LayerGroup | null>(null);
@@ -262,6 +265,7 @@ export function NavigationMap({
   const kinematicCircleRef = useRef<L.Circle | null>(null);
   const selectedPoiMarkerRef = useRef<L.Marker | null>(null);
   const geofenceCircleRef = useRef<L.Circle | null>(null);
+  const coverageBboxLayerRef = useRef<L.LayerGroup | null>(null);
 
   const clickPickStateRef = useRef<ClickPickState>(clickPickState);
   const onMapClickPickRef = useRef(onMapClickPick);
@@ -388,6 +392,7 @@ export function NavigationMap({
     tileLayerGroupRef.current = attachBaseTiles(map, mapStyle);
     vectorRendererRef.current = typeof L.canvas === 'function' ? L.canvas({ padding: 0.5 }) : null;
     networkLayerRef.current = L.layerGroup().addTo(map);
+    coverageBboxLayerRef.current = L.layerGroup().addTo(map);
     snapConnectorLayerRef.current = L.layerGroup().addTo(map);
     poiLayerRef.current = L.layerGroup().addTo(map);
 
@@ -783,9 +788,30 @@ export function NavigationMap({
           .openOn(map);
       });
 
-      selectedPoiMarkerRef.current = marker;
+    selectedPoiMarkerRef.current = marker;
     }
   }, [selectedPoi]);
+
+  useEffect(() => {
+    const layer = coverageBboxLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+    if (!showCoverageBbox || !coverageBbox || typeof L.rectangle !== 'function') return;
+    L.rectangle(
+      [
+        [coverageBbox.lat_min, coverageBbox.lon_min],
+        [coverageBbox.lat_max, coverageBbox.lon_max],
+      ],
+      {
+        color: '#f59e0b',
+        weight: 1.5,
+        dashArray: '6, 6',
+        fillColor: '#f59e0b',
+        fillOpacity: 0.04,
+        interactive: false,
+      }
+    ).addTo(layer);
+  }, [coverageBbox, showCoverageBbox]);
 
   const handleFollowCarChange = (nextPressed: boolean) => {
     followCarRef.current = nextPressed;
