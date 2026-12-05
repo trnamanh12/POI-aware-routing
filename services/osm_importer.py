@@ -23,6 +23,23 @@ class OSMImporter:
     DirectedGraph and candidate POI models with physical access coordinates.
     """
 
+    HIGHWAY_SPEED_DEFAULTS_KMH = {
+        "motorway": 100.0,
+        "trunk": 80.0,
+        "primary": 60.0,
+        "secondary": 50.0,
+        "tertiary": 40.0,
+        "motorway_link": 60.0,
+        "trunk_link": 50.0,
+        "primary_link": 40.0,
+        "secondary_link": 40.0,
+        "tertiary_link": 40.0,
+        "unclassified": 35.0,
+        "residential": 30.0,
+        "living_street": 20.0,
+        "service": 20.0,
+    }
+
     OVERPASS_ENDPOINT = "https://overpass-api.de/api/interpreter"
 
     CATEGORY_MAP = {
@@ -118,12 +135,17 @@ class OSMImporter:
             if len(way_nodes) < 2:
                 continue
 
-            # Speed limit
-            maxspeed_tag = tags.get("maxspeed", "50")
-            try:
-                speed_kmh = float(maxspeed_tag.split()[0])
-            except ValueError:
-                speed_kmh = 50.0
+            # Speed limit (prefer explicit maxspeed, then highway-class hierarchy)
+            highway_type = tags.get("highway", "")
+            default_kmh = cls.HIGHWAY_SPEED_DEFAULTS_KMH.get(highway_type, 50.0)
+            maxspeed_tag = tags.get("maxspeed")
+            if maxspeed_tag:
+                try:
+                    speed_kmh = float(str(maxspeed_tag).split()[0])
+                except ValueError:
+                    speed_kmh = default_kmh
+            else:
+                speed_kmh = default_kmh
             speed_mps = speed_kmh / 3.6
 
             # Lanes & median

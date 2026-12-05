@@ -71,7 +71,7 @@ class EdgeExpandedRouter:
         self._is_built = False
         self._bounds: Optional[Dict[str, float]] = None
         self._spatial_index_built = False
-        self._grid_cell_deg = 0.005  # ~550m latitude cell for fast exact spatial lookup
+        self._grid_cell_deg = 0.002  # ~220m latitude cell for fast exact spatial lookup
         self._edge_grid: Dict[Tuple[int, int], List[str]] = {}
         self._node_grid: Dict[Tuple[int, int], List[str]] = {}
 
@@ -219,9 +219,9 @@ class EdgeExpandedRouter:
         candidate_ids: List[str]
         if len(self.nodes) > 500:
             self._ensure_spatial_index()
-            ring = max(1, int(math.ceil(max_snap_distance_m / 450.0)) + 1) if max_snap_distance_m else 2
+            ring = max(1, int(math.ceil(max_snap_distance_m / 180.0)) + 1) if max_snap_distance_m else 1
             candidate_ids = self._candidate_ids_in_radius(coord, self._node_grid, ring)
-            while not candidate_ids and ring < 16 and max_snap_distance_m is None:
+            while not candidate_ids and ring < 32 and max_snap_distance_m is None:
                 ring *= 2
                 candidate_ids = self._candidate_ids_in_radius(coord, self._node_grid, ring)
             if not candidate_ids:
@@ -330,13 +330,13 @@ class EdgeExpandedRouter:
             return list(self.edges.keys())
         self._ensure_spatial_index()
         if max_snap_distance_m is not None:
-            ring = max(1, int(math.ceil(max_snap_distance_m / 450.0)) + 1)
+            ring = max(1, int(math.ceil(max_snap_distance_m / 180.0)) + 1)
             ids = self._candidate_ids_in_radius(coord, self._edge_grid, ring)
             return ids if ids else list(self.edges.keys())
 
-        ring = 2 if heading_deg is None else 12
+        ring = 1 if heading_deg is None else 6
         ids = self._candidate_ids_in_radius(coord, self._edge_grid, ring)
-        while not ids and ring < 16:
+        while not ids and ring < 32:
             ring *= 2
             ids = self._candidate_ids_in_radius(coord, self._edge_grid, ring)
         return ids if ids else list(self.edges.keys())
@@ -455,7 +455,7 @@ class EdgeExpandedRouter:
 
         if len(self.edges) > 500:
             self._ensure_spatial_index()
-            ring = max(1, int(math.ceil(max_distance_m / 450.0)) + 1)
+            ring = max(1, int(math.ceil(max_distance_m / 180.0)) + 1)
             candidate_ids = self._candidate_ids_in_radius(coord, self._edge_grid, ring)
         else:
             candidate_ids = list(self.edges.keys())
