@@ -76,8 +76,8 @@ const INITIAL_DEST_PLACE: PlaceCandidate = {
   place_id: 'DEST_OCEANPARK_MAIN',
   label: 'Đại học VinUniversity · Ocean Park',
   subtitle: 'Đích đến mặc định · OSM Hà Nội',
-  latitude: 20.9856,
-  longitude: 105.945,
+  latitude: 20.98705,
+  longitude: 105.94346,
   source: 'corridor_poi',
   in_corridor: true,
 };

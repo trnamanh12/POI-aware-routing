@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_MAX_SNAP_DISTANCE_M = 500.0
 DEFAULT_ORIGIN_CANDIDATE = Coordinate(latitude=21.02555, longitude=105.89535)
-DEFAULT_DEST_CANDIDATE = Coordinate(latitude=20.98560, longitude=105.94500)
+DEFAULT_DEST_CANDIDATE = Coordinate(latitude=20.98705, longitude=105.94346)
 
 
 class PlanInitialRoutePayload(BaseModel):
