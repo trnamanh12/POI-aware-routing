@@ -282,3 +282,20 @@ export interface PlaceSearchResponse {
   geocoder_provider?: 'photon' | 'nominatim' | null;
   error_detail?: string | null;
 }
+
+export interface AssistantDispatchResponse {
+  status:
+    | 'ROUTE_PLANNED'
+    | 'POI_RECOMMENDED'
+    | 'DISAMBIGUATION_REQUIRED'
+    | 'PLACE_NOT_FOUND'
+    | 'ROUTE_FAILED'
+    | 'CLARIFICATION_REQUIRED';
+  intent: string;
+  message?: string;
+  resolved_origin?: PlaceCandidate;
+  resolved_destination?: PlaceCandidate;
+  destination_candidates?: PlaceCandidate[];
+  route_plan?: PlanInitialRouteResponse;
+  recommendation?: RecommendPOIResponse;
+}

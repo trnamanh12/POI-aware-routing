@@ -45,6 +45,7 @@ import {
   DEFAULT_TELEMETRY_EMIT_HZ,
 } from '@/lib/routeSimulation';
 import type {
+  AssistantDispatchResponse,
   ClickPickState,
   Coordinate,
   CoverageBBox,
@@ -56,8 +57,6 @@ import type {
   POI,
   PlaceCandidate,
   PlanInitialRouteResponse,
-  RecommendPOIRequest,
-  RecommendPOIResponse,
   SelectedPOI,
   SimRate,
   TelemetryWSIncoming,
@@ -885,9 +884,9 @@ export function App() {
       logEvent(
         `Lệnh: "${queryText}" tại (${currentPos[0].toFixed(5)}, ${currentPos[1].toFixed(5)})`
       );
-      speakTtsText('Đang tìm trạm dừng phù hợp phía trước...');
+      speakTtsText('Đang xử lý yêu cầu dẫn đường...');
 
-      const payload: RecommendPOIRequest = {
+      const payload = {
         trip_id: tripId,
         vehicle_telemetry: {
           latitude: currentPos[0],
@@ -896,6 +895,11 @@ export function App() {
           heading_deg: livePose.headingDeg,
           vehicle_profile: 'car',
         },
+        current_origin: {
+          latitude: startCoord.latitude,
+          longitude: startCoord.longitude,
+        },
+        current_origin_name: startCoord.name,
         destination: {
           place_id: 'DEST_CURRENT',
           name: destCoord.name,
@@ -904,67 +908,122 @@ export function App() {
             longitude: destCoord.longitude,
           },
         },
-        query: {
-          text: queryText,
-          max_acceptable_detour_sec: 1800,
-        },
+        query_text: queryText,
+        max_acceptable_detour_sec: 1800,
       };
 
       try {
-        const res = await fetch('/api/v1/recommend', {
+        const res = await fetch('/api/v1/assistant/dispatch', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
         if (!res.ok) {
-          let detail = `Lỗi trợ lý gợi ý (HTTP ${res.status}).`;
+          let detail = `Lỗi trợ lý dẫn đường (HTTP ${res.status}).`;
           try {
             const errBody = (await res.json()) as { detail?: string };
             if (errBody.detail) detail = errBody.detail;
           } catch {
             // ignore non-JSON body
           }
-          logEvent(`Lỗi /api/v1/recommend: ${detail}`);
+          logEvent(`Lỗi /api/v1/assistant/dispatch: ${detail}`);
           speakTtsText(detail);
-          toaster.error('Lỗi trợ lý gợi ý', { description: detail });
+          toaster.error('Lỗi trợ lý dẫn đường', { description: detail });
           return;
         }
-        const data = (await res.json()) as RecommendPOIResponse;
+        const dispatch = (await res.json()) as AssistantDispatchResponse;
 
-        if (data.status === 'SUCCESS' && data.selected_poi && data.navigation_plan) {
-          const selected: SelectedPOI = { ...data.selected_poi, arrived: false };
-          const plan = data.navigation_plan;
-
-          setPendingRecommendation({
-            selectedPoi: selected,
-            navigationPlan: plan,
-            textNotification: data.text_notification,
+        if (
+          dispatch.status === 'ROUTE_PLANNED' &&
+          dispatch.route_plan &&
+          dispatch.resolved_origin &&
+          dispatch.resolved_destination
+        ) {
+          const plan = dispatch.route_plan;
+          const coords: LatLngTuple[] = plan.coordinates.map((c) => [c.latitude, c.longitude]);
+          setIsDriving(false);
+          setStartPlace(dispatch.resolved_origin);
+          setDestPlace(dispatch.resolved_destination);
+          setRouteAlert(null);
+          setInitialRoute(coords);
+          setLeg1Route([]);
+          setLeg2Route([]);
+          loadPath(coords, { resetElapsed: true });
+          setSelectedPoi(null);
+          setNavigationPlan(null);
+          setPendingRecommendation(null);
+          setRecommendationActive(false);
+          setShowFloatingCard(false);
+          setHasBackendSession(false);
+          setHasPlannedRoute(true);
+          setSnappedStart(plan.snapped_start ?? null);
+          setSnappedDest(plan.snapped_destination ?? null);
+          setSnapInfo({
+            startM: plan.start_snap_distance_m,
+            destM: plan.dest_snap_distance_m,
           });
-          setRecommendationActive(true);
-          setRecommendationCountdown(15);
-          setShowFloatingCard(true);
-          setHasBackendSession(true);
-          speakTtsText(data.text_notification);
-          setMobilePane('map');
-          setMobileSnap(0.16);
-
-          logEvent(
-            `Gợi ý: ${selected.name} (+${(selected.detour_seconds / 60).toFixed(1)} phút). Chờ xác nhận (15s).`
-          );
-        } else {
-          logEvent(`Phản hồi (${data.status}): ${data.text_notification}`);
-          speakTtsText(data.text_notification);
-          toaster.info('Không thể gợi ý trạm dừng', { description: data.text_notification });
+          const distKm = (plan.distance_meters / 1000).toFixed(2);
+          const mins = (plan.duration_sec / 60).toFixed(1);
+          const msg =
+            dispatch.message ||
+            `Đã lập lộ trình ${dispatch.resolved_origin.label} → ${dispatch.resolved_destination.label} (${distKm} km · ${mins} phút).`;
+          logEvent(`${msg} (${distKm} km · ${mins} phút).`);
+          speakTtsText(msg);
+          return;
         }
+
+        if (dispatch.status === 'DISAMBIGUATION_REQUIRED' && dispatch.destination_candidates?.length) {
+          const names = dispatch.destination_candidates.map((c) => c.label).join(' · ');
+          const msg = dispatch.message || `Tìm thấy nhiều địa điểm: ${names}`;
+          logEvent(msg);
+          speakTtsText(msg);
+          toaster.info('Chọn cơ sở cụ thể', { description: names });
+          return;
+        }
+
+        if (dispatch.status === 'POI_RECOMMENDED' && dispatch.recommendation) {
+          const data = dispatch.recommendation;
+          if (data.status === 'SUCCESS' && data.selected_poi && data.navigation_plan) {
+            const selected: SelectedPOI = { ...data.selected_poi, arrived: false };
+            const plan = data.navigation_plan;
+
+            setPendingRecommendation({
+              selectedPoi: selected,
+              navigationPlan: plan,
+              textNotification: data.text_notification,
+            });
+            setRecommendationActive(true);
+            setRecommendationCountdown(15);
+            setShowFloatingCard(true);
+            setHasBackendSession(true);
+            speakTtsText(data.text_notification);
+            setMobilePane('map');
+            setMobileSnap(0.16);
+
+            logEvent(
+              `Gợi ý: ${selected.name} (+${(selected.detour_seconds / 60).toFixed(1)} phút). Chờ xác nhận (15s).`
+            );
+          } else {
+            logEvent(`Phản hồi (${data.status}): ${data.text_notification}`);
+            speakTtsText(data.text_notification);
+            toaster.info('Không thể gợi ý trạm dừng', { description: data.text_notification });
+          }
+          return;
+        }
+
+        const fallbackMsg = dispatch.message || 'Không thể xử lý yêu cầu dẫn đường.';
+        logEvent(`Trợ lý (${dispatch.status}): ${fallbackMsg}`);
+        speakTtsText(fallbackMsg);
+        toaster.info('Cần làm rõ yêu cầu', { description: fallbackMsg });
       } catch (err) {
-        console.error('In-flight reroute error:', err);
-        logEvent('Lỗi kết nối API /api/v1/recommend.');
-        toaster.error('Lỗi kết nối trợ lý', { description: 'Không thể gọi /api/v1/recommend.' });
+        console.error('Assistant dispatch error:', err);
+        logEvent('Lỗi kết nối API /api/v1/assistant/dispatch.');
+        toaster.error('Lỗi kết nối trợ lý', { description: 'Không thể gọi /api/v1/assistant/dispatch.' });
       } finally {
         setIsQuerying(false);
       }
     },
-    [livePoseRef, startCoord, logEvent, speakTtsText, tripId, destCoord, toaster]
+    [livePoseRef, startCoord, logEvent, speakTtsText, tripId, destCoord, loadPath, toaster]
   );
 
   const handleAcceptStop = async () => {

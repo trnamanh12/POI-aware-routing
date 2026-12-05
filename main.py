@@ -27,6 +27,7 @@ from models.query import RecommendPOIRequest
 from models.route import NavigationPlan, RecommendPOIResponse, SelectedPOI
 from models.session import TransitionResult, TripSession
 from models.telemetry import Coordinate, VehicleTelemetry
+from services.assistant_dispatcher import AssistantDispatcher, AssistantDispatchRequest
 from services.osm_pbf_loader import OSMPBFLoader
 from services.place_search import PlaceSearchService
 from services.recommendation_service import RecommendationService
@@ -495,6 +496,24 @@ def create_app(
             )
 
         return response
+
+    @application.post("/api/v1/assistant/dispatch")
+    async def dispatch_assistant_command(payload: AssistantDispatchRequest):
+        """
+        Intent-aware assistant command router: handles A->B route requests,
+        mid-route POI recommendations, disambiguation, and explicit clarification.
+        """
+        net_router, net_pois, _, active_rec, active_sm = _require_ready()
+        dispatcher = AssistantDispatcher(
+            router=net_router,
+            pois=net_pois,
+            landmarks=active_landmarks,
+            place_search=place_search_service,
+            recommendation_service=active_rec,
+            state_machine=active_sm,
+            max_snap_distance_m=max_snap_distance_m,
+        )
+        return await dispatcher.dispatch(payload)
 
     def _resolve_poi_for_accept(
         net_pois: List[POI],
