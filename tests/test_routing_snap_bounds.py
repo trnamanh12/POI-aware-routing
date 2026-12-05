@@ -97,3 +97,17 @@ def test_is_within_coverage_fast_reject_and_boundary():
     assert router.is_within_coverage(Coordinate(latitude=21.0000, longitude=105.8050), 500.0) is True
     assert router.is_within_coverage(Coordinate(latitude=21.0500, longitude=105.8050), 500.0) is False
     assert router.is_within_coverage(Coordinate(latitude=16.0544, longitude=108.2022), 500.0) is False
+
+
+def test_plan_route_detailed_projects_destination_onto_edge_midpoint():
+    router = _build_dual_carriageway()
+    # Destination offset 40m south of midpoint of E_AB (A=105.8000, B=105.8100 -> mid=105.8050)
+    result = router.plan_route_detailed(
+        start_coord=Coordinate(latitude=21.0000, longitude=105.8010),
+        dest_coord=Coordinate(latitude=20.99964, longitude=105.8050),
+        max_snap_distance_m=500.0,
+    )
+    assert result.edge_ids == ["E_AB"]
+    assert abs(result.dest_snap.snapped_coordinate.longitude - 105.8050) < 1e-4
+    assert abs(result.coordinates[-1].longitude - 105.8050) < 1e-4
+    assert result.dest_snap.snap_distance_m < 50.0

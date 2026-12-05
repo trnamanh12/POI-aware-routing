@@ -540,7 +540,7 @@ export function NavigationMap({
           startCoord.longitude,
           snappedStart.latitude,
           snappedStart.longitude
-        ) > 80
+        ) > 15
       ) {
         L.polyline(
           [
@@ -558,7 +558,7 @@ export function NavigationMap({
           destCoord.longitude,
           snappedDest.latitude,
           snappedDest.longitude
-        ) > 80
+        ) > 15
       ) {
         L.polyline(
           [

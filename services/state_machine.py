@@ -141,9 +141,14 @@ class TripStateMachine:
         elif session.state in (TripState.NAVIGATING_LEG_2, TripState.NAVIGATING_DIRECT):
             dest_coord = session.terminal_destination.access_coordinate
             dist_to_dest = c_t.haversine_distance_m(dest_coord)
+            arrived_at_dest = dist_to_dest <= 30.0
+            if not arrived_at_dest and self.router.edges:
+                dest_snap = self.router.snap_to_nearest_edge(dest_coord)
+                if dest_snap.snap_distance_m > 15.0:
+                    arrived_at_dest = c_t.haversine_distance_m(dest_snap.snapped_coordinate) <= 30.0
 
-            # TRIP_COMPLETED fired ONLY when vehicle intersects Geofence of D_entry (R <= 30m, v < 0.5 m/s)
-            if dist_to_dest <= 30.0 and telemetry.speed_mps < 0.5:
+            # TRIP_COMPLETED fired when vehicle reaches D_entry (or snapped road drop-off for off-road compounds)
+            if arrived_at_dest and telemetry.speed_mps < 0.5:
                 session.state = TripState.TRIP_COMPLETED
                 msg = f"Arrived at final destination: {session.terminal_destination.name}. Trip completed."
                 session.notifications_log.append(msg)

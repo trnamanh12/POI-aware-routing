@@ -638,13 +638,18 @@ class EdgeExpandedRouter:
         max_snap_distance_m: Optional[float] = None,
     ) -> RoutePlanResult:
         """
-        Plans a route between arbitrary coordinates (S -> D) with optional bounded snapping.
-        When start_heading is omitted, tests top nearby candidate edges so divided one-way
-        carriageways do not cause false NO_PATH rejections.
+        Plans a route between arbitrary coordinates (S -> D) with optional bounded edge-projected snapping.
+        Tests top nearby candidate edges for both origin and destination so divided one-way
+        carriageways and off-road building pins do not cause false NO_PATH or corner-node overshoots.
         """
-        dest_snap = self.snap_to_nearest_node(
+        if not self._is_built:
+            self.build_expanded_graph()
+
+        candidate_dests = self.find_candidate_edges(
             dest_coord,
+            heading_deg=None,
             max_snap_distance_m=max_snap_distance_m,
+            top_k=4,
             role="destination",
         )
         candidate_starts = self.find_candidate_edges(
@@ -657,23 +662,49 @@ class EdgeExpandedRouter:
 
         last_no_path: Optional[nx.NetworkXNoPath] = None
         chosen_start: Optional[SnapResult] = None
+        chosen_dest: Optional[SnapResult] = None
         edge_ids: List[str] = []
-        duration_sec = 0.0
-        distance_m = 0.0
+        duration_sec = float("inf")
+        distance_m = float("inf")
 
-        for start_snap in candidate_starts:
-            try:
-                edge_ids, duration_sec, distance_m = self.shortest_path_expanded(
-                    start_snap.entity_id, dest_snap.entity_id
-                )
-                chosen_start = start_snap
+        for dest_snap in candidate_dests:
+            for start_snap in candidate_starts:
+                try:
+                    if start_snap.entity_id == dest_snap.entity_id:
+                        e = self.edges[start_snap.entity_id]
+                        path = [start_snap.entity_id]
+                        d = max(1.0, start_snap.snapped_coordinate.haversine_distance_m(dest_snap.snapped_coordinate))
+                        t = d / max(0.1, e.speed_limit_mps)
+                    else:
+                        path = nx.shortest_path(
+                            self.expanded_graph,
+                            source=start_snap.entity_id,
+                            target=dest_snap.entity_id,
+                            weight="weight",
+                        )
+                        first_e = self.edges[start_snap.entity_id]
+                        t = first_e.travel_time_sec
+                        d = first_e.distance_m
+                        for i in range(len(path) - 1):
+                            edge_attrs = self.expanded_graph[path[i]][path[i + 1]]
+                            t += edge_attrs["weight"]
+                            d += edge_attrs["distance"]
+
+                    if t < duration_sec:
+                        duration_sec = t
+                        distance_m = d
+                        edge_ids = path
+                        chosen_start = start_snap
+                        chosen_dest = dest_snap
+                except nx.NetworkXNoPath as exc:
+                    last_no_path = exc
+            if chosen_start is not None:
                 break
-            except nx.NetworkXNoPath as exc:
-                last_no_path = exc
 
-        if chosen_start is None:
-            assert last_no_path is not None
-            raise last_no_path
+        if chosen_start is None or chosen_dest is None:
+            if last_no_path is not None:
+                raise last_no_path
+            raise nx.NetworkXNoPath("No path found between origin and destination candidate edges.")
 
         coords: List[Coordinate] = []
         for e_id in edge_ids:
@@ -688,7 +719,10 @@ class EdgeExpandedRouter:
                     coords.append(v)
 
         if not coords:
-            coords = [chosen_start.snapped_coordinate, dest_snap.snapped_coordinate]
+            coords = [chosen_start.snapped_coordinate, chosen_dest.snapped_coordinate]
+        else:
+            coords[0] = chosen_start.snapped_coordinate
+            coords[-1] = chosen_dest.snapped_coordinate
 
         return RoutePlanResult(
             edge_ids=edge_ids,
@@ -696,7 +730,7 @@ class EdgeExpandedRouter:
             distance_meters=round(distance_m, 1),
             coordinates=coords,
             start_snap=chosen_start,
-            dest_snap=dest_snap,
+            dest_snap=chosen_dest,
         )
 
     def plan_route_coords(
