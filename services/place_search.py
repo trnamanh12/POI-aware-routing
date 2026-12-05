@@ -68,6 +68,28 @@ _POI_CATEGORY_LABELS: Dict[str, str] = {
 }
 
 
+_LANDMARK_CATEGORY_LABELS: Dict[str, str] = {
+    "hospital": "Bệnh viện",
+    "clinic": "Phòng khám",
+    "university": "Đại học",
+    "college": "Cao đẳng",
+    "school": "Trường học",
+    "bus_station": "Bến xe",
+    "train_station": "Nhà ga",
+}
+
+_BILINGUAL_PLACE_ALIASES: Tuple[Tuple[str, str], ...] = (
+    ("national hospital for tropical diseases", "benh vien benh nhiet doi trung uong"),
+    ("national hospital of obstetrics and gynecology", "benh vien phu san trung uong"),
+    ("bach mai hospital", "benh vien bach mai"),
+    ("viet duc hospital", "benh vien huu nghi viet duc"),
+    ("vinuniversity", "vinuniversity"),
+    ("vinuni", "vinuniversity"),
+    ("vinh tuy", "vinh tuy"),
+    ("co linh", "co linh"),
+)
+
+
 def normalize_vi(text: str) -> str:
     replaced = text.replace("đ", "d").replace("Đ", "D")
     decomposed = unicodedata.normalize("NFD", replaced)
@@ -228,6 +250,7 @@ class PlaceSearchService:
         self._nominatim_lock = asyncio.Lock()
         self._last_nominatim_ts: Optional[float] = None
         self._nominatim_blocked_until: float = 0.0
+        self._photon_blocked_until: float = 0.0
 
     def _search_local(
         self,
@@ -261,6 +284,52 @@ class PlaceSearchService:
 
         return matches
 
+    def _expand_query_variants(self, norm_query: str) -> List[str]:
+        variants = [norm_query] if norm_query else []
+        for en_alias, vi_alias in _BILINGUAL_PLACE_ALIASES:
+            if en_alias in norm_query and vi_alias not in variants:
+                variants.append(vi_alias)
+            elif vi_alias in norm_query and en_alias not in variants:
+                variants.append(en_alias)
+        return variants
+
+    def _search_landmarks(
+        self,
+        norm_query: str,
+        local_landmarks: Sequence[Dict[str, Any]],
+        limit: int,
+        coverage_fn: Callable[[float, float], bool],
+    ) -> List[PlaceCandidate]:
+        if not norm_query or not local_landmarks:
+            return []
+        variants = self._expand_query_variants(norm_query)
+        matches: List[PlaceCandidate] = []
+        for lm in local_landmarks:
+            name = str(lm.get("name") or "").strip()
+            name_en = str(lm.get("name_en") or "").strip()
+            if not name:
+                continue
+            haystack = normalize_vi(f"{name} {name_en}")
+            if any(v in haystack for v in variants):
+                lat = float(lm["lat"])
+                lon = float(lm["lon"])
+                cat = str(lm.get("category") or "landmark")
+                cat_label = _LANDMARK_CATEGORY_LABELS.get(cat, "Địa điểm")
+                matches.append(
+                    PlaceCandidate(
+                        place_id=str(lm.get("id") or f"OSM_LM_{len(matches)}"),
+                        label=name,
+                        subtitle=f"{cat_label} · OSM Hà Nội",
+                        latitude=lat,
+                        longitude=lon,
+                        source="corridor_poi",
+                        in_corridor=coverage_fn(lat, lon),
+                    )
+                )
+            if len(matches) >= limit:
+                break
+        return matches
+
     async def _acquire_nominatim_slot(self) -> bool:
         async with self._nominatim_lock:
             now = self._clock()
@@ -284,31 +353,35 @@ class PlaceSearchService:
         client = http_client or httpx.AsyncClient(timeout=3.5)
         photon_error: Optional[str] = None
         try:
-            try:
-                resp = await client.get(
-                    PHOTON_URL,
-                    params={
-                        "q": query,
-                        "lat": 21.02,
-                        "lon": 105.87,
-                        "limit": limit,
-                        "bbox": (
-                            f"{VIETNAM_BBOX['lon_min']},{VIETNAM_BBOX['lat_min']},"
-                            f"{VIETNAM_BBOX['lon_max']},{VIETNAM_BBOX['lat_max']}"
-                        ),
-                    },
-                )
-                if resp.status_code == 200:
-                    parsed = _parse_photon_features(resp.json())
-                    if parsed:
-                        return parsed, "ok", "photon", None
-                    photon_error = None
-                else:
-                    photon_error = f"Photon HTTP {resp.status_code}"
-                    logger.warning("Photon returned status %s for %r", resp.status_code, query)
-            except (httpx.HTTPError, ValueError) as exc:
-                photon_error = f"Photon error: {exc}"
-                logger.warning("Photon geocoder lookup failed for %r: %s", query, exc)
+            if self._clock() >= self._photon_blocked_until:
+                try:
+                    resp = await client.get(
+                        PHOTON_URL,
+                        params={
+                            "q": query,
+                            "lat": 21.02,
+                            "lon": 105.87,
+                            "limit": limit,
+                            "bbox": (
+                                f"{VIETNAM_BBOX['lon_min']},{VIETNAM_BBOX['lat_min']},"
+                                f"{VIETNAM_BBOX['lon_max']},{VIETNAM_BBOX['lat_max']}"
+                            ),
+                        },
+                        headers={"User-Agent": "DirectionEvalCockpit/1.0 (+local-eval)"},
+                    )
+                    if resp.status_code == 200:
+                        parsed = _parse_photon_features(resp.json())
+                        if parsed:
+                            return parsed, "ok", "photon", None
+                        photon_error = None
+                    else:
+                        if resp.status_code in (403, 429):
+                            self._photon_blocked_until = self._clock() + 120.0
+                        photon_error = f"Photon HTTP {resp.status_code}"
+                        logger.warning("Photon returned status %s for %r", resp.status_code, query)
+                except (httpx.HTTPError, ValueError) as exc:
+                    photon_error = f"Photon error: {exc}"
+                    logger.warning("Photon geocoder lookup failed for %r: %s", query, exc)
 
             # Fallback to Nominatim under strict 1 req/s rate limit + 429 circuit breaker
             slot_acquired = await self._acquire_nominatim_slot()
@@ -432,6 +505,7 @@ class PlaceSearchService:
         query: str,
         *,
         local_pois: Sequence[POI] = (),
+        local_landmarks: Sequence[Dict[str, Any]] = (),
         coverage_checker: Optional[Callable[[float, float], bool]] = None,
         limit: int = 8,
         http_client: Optional[httpx.AsyncClient] = None,
@@ -439,9 +513,11 @@ class PlaceSearchService:
         coverage_fn = coverage_checker or is_in_corridor
         trimmed = query.strip()
         norm_query = normalize_vi(trimmed)
-        local_matches = self._search_local(norm_query, local_pois, limit, coverage_fn)
+        local_poi_matches = self._search_local(norm_query, local_pois, limit, coverage_fn)
+        local_landmark_matches = self._search_landmarks(norm_query, local_landmarks, limit, coverage_fn)
+        local_matches = self._merge_and_dedupe(local_landmark_matches, local_poi_matches, limit)
 
-        if len(trimmed) < 2 or len(local_matches) >= limit:
+        if len(trimmed) < 2 or len(local_matches) >= limit or (local_landmark_matches and len(local_matches) > 0):
             return PlaceSearchResult(
                 results=local_matches[:limit],
                 geocoder_status="local_only",
@@ -479,6 +555,7 @@ class PlaceSearchService:
         query: str,
         *,
         local_pois: Sequence[POI] = (),
+        local_landmarks: Sequence[Dict[str, Any]] = (),
         coverage_checker: Optional[Callable[[float, float], bool]] = None,
         limit: int = 8,
         http_client: Optional[httpx.AsyncClient] = None,
@@ -486,6 +563,7 @@ class PlaceSearchService:
         response = await self.search_with_meta(
             query,
             local_pois=local_pois,
+            local_landmarks=local_landmarks,
             coverage_checker=coverage_checker,
             limit=limit,
             http_client=http_client,

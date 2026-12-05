@@ -67,8 +67,8 @@ const INITIAL_ORIGIN_PLACE: PlaceCandidate = {
   place_id: 'OSM_ORIGIN_VINHTUY',
   label: 'Nút giao Vĩnh Tuy / Cổ Linh',
   subtitle: 'Điểm xuất phát mặc định · OSM Hà Nội',
-  latitude: 21.01234,
-  longitude: 105.82115,
+  latitude: 21.02555,
+  longitude: 105.89535,
   source: 'corridor_poi',
   in_corridor: true,
 };

@@ -36,7 +36,7 @@ from services.state_machine import TripStateMachine
 logger = logging.getLogger(__name__)
 
 DEFAULT_MAX_SNAP_DISTANCE_M = 500.0
-DEFAULT_ORIGIN_CANDIDATE = Coordinate(latitude=21.01234, longitude=105.82115)
+DEFAULT_ORIGIN_CANDIDATE = Coordinate(latitude=21.02555, longitude=105.89535)
 DEFAULT_DEST_CANDIDATE = Coordinate(latitude=20.98560, longitude=105.94500)
 
 
@@ -130,6 +130,7 @@ def create_app(
 
     active_router: Optional[EdgeExpandedRouter] = router
     active_pois: List[POI] = list(poi_database) if poi_database is not None else []
+    active_landmarks: List[Dict[str, Any]] = []
     active_dest: Optional[Destination] = default_destination
     startup_error: Optional[str] = None
 
@@ -139,6 +140,7 @@ def create_app(
             loaded_router.build_expanded_graph()
             active_router = loaded_router
             active_pois = loaded_pois
+            active_landmarks = OSMPBFLoader.load_landmarks()
             active_dest = loaded_dest
         except Exception as exc:
             startup_error = f"Không thể nạp mạng lưới đường bộ OSM: {exc}"
@@ -269,6 +271,7 @@ def create_app(
         search_res = await place_search_service.search_with_meta(
             q,
             local_pois=net_pois,
+            local_landmarks=active_landmarks,
             coverage_checker=coverage_checker,
             limit=clamped_limit,
         )
