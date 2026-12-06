@@ -102,7 +102,7 @@ export function CockpitControlsPanel({
   const hasRouteIssue = Boolean(
     networkError || routeAlert || !startPlace.in_corridor || !destPlace.in_corridor
   );
-  const [routeOpen, setRouteOpen] = useState(false);
+  const [routeOpen, setRouteOpen] = useState(true);
   const isRouteExpanded = routeOpen || hasRouteIssue;
 
   return (

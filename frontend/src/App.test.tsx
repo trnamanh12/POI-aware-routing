@@ -119,28 +119,32 @@ describe('In-Route Cockpit UI & Agent Readiness', () => {
             { status: 200, headers: { 'Content-Type': 'application/json' } }
           );
         }
-        if (url.includes('/api/v1/recommend')) {
+        if (url.includes('/api/v1/assistant/dispatch')) {
           return new Response(
             JSON.stringify({
-              trip_id: 'TRIP_SIM',
-              status: 'SUCCESS',
-              selected_poi: {
-                place_id: 'POI_PETRO',
-                name: 'Petrolimex Cổ Linh',
-                rating: 4.5,
-                detour_seconds: 120,
-                utility_score: 88.4,
-                access_entry: { latitude: 21.021, longitude: 105.901 },
-                access_exit: { latitude: 21.0212, longitude: 105.902 },
+              status: 'POI_RECOMMENDED',
+              intent: 'POI_RECOMMEND',
+              recommendation: {
+                trip_id: 'TRIP_SIM',
+                status: 'SUCCESS',
+                selected_poi: {
+                  place_id: 'POI_PETRO',
+                  name: 'Petrolimex Cổ Linh',
+                  rating: 4.5,
+                  detour_seconds: 120,
+                  utility_score: 88.4,
+                  access_entry: { latitude: 21.021, longitude: 105.901 },
+                  access_exit: { latitude: 21.0212, longitude: 105.902 },
+                },
+                navigation_plan: {
+                  total_duration_sec: 1320,
+                  total_distance_meters: 14800,
+                  terminal_destination_intact: true,
+                  legs: [],
+                },
+                text_notification: 'Gợi ý ghé Petrolimex Cổ Linh, lệch 2.0 phút.',
+                candidate_summaries: [],
               },
-              navigation_plan: {
-                total_duration_sec: 1320,
-                total_distance_meters: 14800,
-                terminal_destination_intact: true,
-                legs: [],
-              },
-              text_notification: 'Gợi ý ghé Petrolimex Cổ Linh, lệch 2.0 phút.',
-              candidate_summaries: [],
             }),
             { status: 200, headers: { 'Content-Type': 'application/json' } }
           );
@@ -164,8 +168,9 @@ describe('In-Route Cockpit UI & Agent Readiness', () => {
       expect(initialPlanCalls).toHaveLength(1);
     });
 
+    const routeDetails = document.querySelector('details.route-disclosure') as HTMLDetailsElement | null;
     const routeSummary = document.querySelector('details.route-disclosure > summary');
-    if (routeSummary) {
+    if (routeDetails && !routeDetails.open && routeSummary) {
       fireEvent.click(routeSummary);
     }
 
@@ -199,7 +204,7 @@ describe('In-Route Cockpit UI & Agent Readiness', () => {
           action: 'setValue',
           args: ['Tìm trạm xăng gần nhất'],
         },
-        { ref: 'Tìm trạm', action: 'press' },
+        { ref: 'Thực hiện', action: 'press' },
       ],
     });
 
@@ -352,7 +357,7 @@ describe('In-Route Cockpit UI & Agent Readiness', () => {
     const queryRes = await agent.act({
       steps: [
         { ref: 'Nhu cầu chặng dừng', action: 'setValue', args: ['Tìm trạm xăng'] },
-        { ref: 'Tìm trạm', action: 'press' },
+        { ref: 'Thực hiện', action: 'press' },
       ],
     });
     expect(queryRes.ok, queryRes.error?.message).toBe(true);

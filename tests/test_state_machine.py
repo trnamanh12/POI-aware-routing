@@ -314,3 +314,34 @@ def test_invalid_resume_and_stale_ticks(hanoi_network):
 
     term_resume_state, _ = sm.resume_waypoint(trip_id)
     assert term_resume_state == TripState.TRIP_COMPLETED
+
+
+def test_offroad_compound_destination_completes_at_snapped_road_dropoff():
+    from models.destination import Destination
+    from models.graph import DirectedEdge, GraphNode
+    from services.routing_engine import EdgeExpandedRouter
+
+    router = EdgeExpandedRouter()
+    c_start = Coordinate(latitude=21.0000, longitude=105.8000)
+    c_road_gate = Coordinate(latitude=21.0000, longitude=105.8100)
+    # Hospital building pin sits 80m south of the nearest road edge
+    c_hospital_pin = Coordinate(latitude=20.99928, longitude=105.8050)
+
+    router.add_node(GraphNode(node_id="S", coordinate=c_start))
+    router.add_node(GraphNode(node_id="G", coordinate=c_road_gate))
+    router.add_edge(DirectedEdge(
+        edge_id="SG", from_node="S", to_node="G", distance_m=1030.0, travel_time_sec=60.0, bearing_deg=90.0
+    ))
+    router.build_expanded_graph()
+
+    dest = Destination(place_id="HOSP_1", name="Offroad Hospital", access_coordinate=c_hospital_pin)
+    sm = TripStateMachine(router)
+    sm.get_or_create_session("T_OFFROAD", destination=dest)
+
+    # Vehicle stops on the road right outside the hospital (~80m from building pin, ~0m from snapped road point)
+    t_arrive_gate = VehicleTelemetry(
+        latitude=21.0000, longitude=105.8050, speed_mps=0.0, heading_deg=90.0, timestamp=5000.0
+    )
+    res = sm.process_telemetry("T_OFFROAD", t_arrive_gate)
+    assert res.state == TripState.TRIP_COMPLETED
+    assert res.transition_event == TransitionEvent.TRIP_COMPLETED

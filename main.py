@@ -27,6 +27,7 @@ from models.query import RecommendPOIRequest
 from models.route import NavigationPlan, RecommendPOIResponse, SelectedPOI
 from models.session import TransitionResult, TripSession
 from models.telemetry import Coordinate, VehicleTelemetry
+from services.assistant_dispatcher import AssistantDispatcher, AssistantDispatchRequest
 from services.osm_pbf_loader import OSMPBFLoader
 from services.place_search import PlaceSearchService
 from services.recommendation_service import RecommendationService
@@ -36,8 +37,8 @@ from services.state_machine import TripStateMachine
 logger = logging.getLogger(__name__)
 
 DEFAULT_MAX_SNAP_DISTANCE_M = 500.0
-DEFAULT_ORIGIN_CANDIDATE = Coordinate(latitude=21.01234, longitude=105.82115)
-DEFAULT_DEST_CANDIDATE = Coordinate(latitude=20.98560, longitude=105.94500)
+DEFAULT_ORIGIN_CANDIDATE = Coordinate(latitude=21.02555, longitude=105.89535)
+DEFAULT_DEST_CANDIDATE = Coordinate(latitude=20.98705, longitude=105.94346)
 
 
 class PlanInitialRoutePayload(BaseModel):
@@ -130,6 +131,7 @@ def create_app(
 
     active_router: Optional[EdgeExpandedRouter] = router
     active_pois: List[POI] = list(poi_database) if poi_database is not None else []
+    active_landmarks: List[Dict[str, Any]] = []
     active_dest: Optional[Destination] = default_destination
     startup_error: Optional[str] = None
 
@@ -139,6 +141,7 @@ def create_app(
             loaded_router.build_expanded_graph()
             active_router = loaded_router
             active_pois = loaded_pois
+            active_landmarks = OSMPBFLoader.load_landmarks()
             active_dest = loaded_dest
         except Exception as exc:
             startup_error = f"Không thể nạp mạng lưới đường bộ OSM: {exc}"
@@ -269,6 +272,7 @@ def create_app(
         search_res = await place_search_service.search_with_meta(
             q,
             local_pois=net_pois,
+            local_landmarks=active_landmarks,
             coverage_checker=coverage_checker,
             limit=clamped_limit,
         )
@@ -492,6 +496,24 @@ def create_app(
             )
 
         return response
+
+    @application.post("/api/v1/assistant/dispatch")
+    async def dispatch_assistant_command(payload: AssistantDispatchRequest):
+        """
+        Intent-aware assistant command router: handles A->B route requests,
+        mid-route POI recommendations, disambiguation, and explicit clarification.
+        """
+        net_router, net_pois, _, active_rec, active_sm = _require_ready()
+        dispatcher = AssistantDispatcher(
+            router=net_router,
+            pois=net_pois,
+            landmarks=active_landmarks,
+            place_search=place_search_service,
+            recommendation_service=active_rec,
+            state_machine=active_sm,
+            max_snap_distance_m=max_snap_distance_m,
+        )
+        return await dispatcher.dispatch(payload)
 
     def _resolve_poi_for_accept(
         net_pois: List[POI],

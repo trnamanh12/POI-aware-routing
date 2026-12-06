@@ -144,7 +144,7 @@ export function QueryInputBar({
                 placeholder={
                   isSpeedLocked
                     ? 'Dùng phím [1–4] khi chạy nhanh'
-                    : 'Nhập nhu cầu (trạm sạc, cà phê...)'
+                    : "Nhập 'Từ A đến B' hoặc tìm trạm xăng, cà phê..."
                 }
                 className="min-h-11 w-full rounded-lg border border-input bg-background pr-9 pl-3 text-[13px] text-foreground placeholder:text-muted-foreground transition-colors focus:border-ring focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
               />
@@ -164,7 +164,7 @@ export function QueryInputBar({
               className="inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition-colors hover:bg-teal-400 disabled:pointer-events-none disabled:opacity-45"
             >
               <Send className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isLoading ? 'Đang dò' : 'Tìm trạm'}</span>
+              <span>{isLoading ? 'Đang xử lý' : 'Thực hiện'}</span>
             </Button>
           </div>
         </Field>
